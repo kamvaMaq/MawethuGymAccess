@@ -18,7 +18,7 @@ partial class _20261114165136_RenamePaymentTimestampToPaymentDate
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
         modelBuilder.Entity("MawethuGym.Web.Models.CheckIn", b =>
             {

@@ -4,7 +4,7 @@ ASP.NET Core MVC with SQLite for gym operations, plus a React and TypeScript fro
 
 ## Run locally
 
-Requirements: .NET 11 SDK and Node.js 22 or newer.
+Requirements: .NET 10 SDK and Node.js 22 or newer.
 
 ```powershell
 npm install

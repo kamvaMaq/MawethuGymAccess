@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Optional: Prevents warnings from breaking builds if external NuGet feeds lag -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU1903</WarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,6 +16,10 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+
+    <!-- Explicit Package Overrides to patch security advisories -->
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.12" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
 
 </Project>
