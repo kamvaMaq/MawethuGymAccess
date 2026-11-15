@@ -1,60 +1,29 @@
-﻿@model IEnumerable<MawethuGym.Web.Models.Member>
-
+@model IReadOnlyList<MawethuGym.Web.Models.Member>
 @{
-    ViewData["Title"] = "Staff Workspace - Members";
+    ViewData["Title"] = "Members";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <small class="text-muted text-uppercase">Staff Workspace</small>
-        <h2 class="fw-bold text-white">Your community</h2>
-    </div>
-    <a asp-action="Register" class="btn btn-lemon px-4 py-2">+ Add member</a>
+    <div><small class="text-uppercase text-muted">Staff workspace</small><h1 class="h2 text-white mb-0">Members</h1></div>
+    <a asp-controller="Staff" asp-action="Dashboard" class="btn btn-lemon">Register member</a>
 </div>
-
-<!-- Search Bar -->
-<div class="card-custom mb-4 py-3">
-    <form method="get" asp-action="Members">
+<section class="card-custom">
+    <form method="get" asp-controller="Staff" asp-action="Members" class="mb-4">
+        <label class="form-label text-muted" for="search">Search members</label>
         <div class="input-group">
-            <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-search"></i></span>
-            <input type="text" name="search" class="form-control bg-dark text-white border-secondary" placeholder="Search name, phone or member number..." />
+            <input id="search" type="search" name="search" value="@Context.Request.Query["search"]" class="form-control bg-dark text-white border-secondary" placeholder="Name, email, phone or member number" />
+            <button type="submit" class="btn btn-lemon">Search</button>
         </div>
     </form>
-</div>
-
-<!-- Member Cards Grid -->
-<div class="row g-4">
-    @foreach (var member in Model)
-    {
-        var isExpired = member.ExpiryDate < DateTime.UtcNow;
-        <div class="col-md-4">
-            <div class="card-custom">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="bg-warning text-dark fw-bold rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
-                        @string.Concat(member.FullName.Split(' ').Select(n => n[0]))
-                    </div>
-                    <div>
-                        <h6 class="fw-bold text-white mb-0">@member.FullName</h6>
-                        <small class="text-warning">@member.MemberNumber &bull; @member.Phone</small>
-                    </div>
-                </div>
-
-                <div class="mb-3">
-                    @if (isExpired)
-                    {
-                        <span class="badge bg-danger text-white"><i class="bi bi-exclamation-triangle"></i> Overdue</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-success text-dark"><i class="bi bi-check-circle"></i> Active</span>
-                    }
-                </div>
-
-                <div class="d-flex justify-content-between text-muted small border-top border-secondary pt-3">
-                    <span>Valid until: @member.ExpiryDate.ToString("yyyy-MM-dd")</span>
-                    <a href="#" class="text-warning text-decoration-none">View profile &gt;</a>
-                </div>
-            </div>
-        </div>
-    }
-</div>
+    <div class="table-responsive"><table class="table table-dark table-hover align-middle">
+        <thead><tr><th>Member #</th><th>Name</th><th>Email</th><th>Plan</th><th>Expiry</th><th>Access</th></tr></thead>
+        <tbody>
+        @foreach (var member in Model)
+        {
+            var active = member.ExpiryDate.Date >= DateTime.UtcNow.Date;
+            <tr><td>@member.MemberNumber</td><td>@member.FullName</td><td>@member.Email</td><td>@member.PlanType</td><td>@member.ExpiryDate.ToString("yyyy-MM-dd")</td><td><span class="badge @(active ? "text-bg-success" : "text-bg-danger")">@(active ? "Active" : "Expired")</span></td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="6" class="text-muted">No members found.</td></tr> }
+        </tbody>
+    </table></div>
+</section>

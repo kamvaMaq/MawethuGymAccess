@@ -15,7 +15,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261113114119_AddMultiRoleAndAuditFields";
+    public override string LastMigrationId => "20261114165136_RenamePaymentTimestampToPaymentDate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -94,6 +94,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("Email");
+
+                b.HasIndex("MemberNumber")
+                    .IsUnique();
+
                 b.HasIndex("RegisteredByStaffId");
 
                 b.ToTable("Members");
@@ -115,11 +120,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<DateTime>("PaymentDate")
+                    .HasColumnType("TEXT");
+
                 b.Property<int>("StaffId")
                     .HasColumnType("INTEGER");
-
-                b.Property<DateTime>("Timestamp")
-                    .HasColumnType("TEXT");
 
                 b.HasKey("Id");
 
@@ -136,8 +141,12 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
+                b.Property<DateTime?>("CreatedAt")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("FullName")
                     .IsRequired()
+                    .HasMaxLength(100)
                     .HasColumnType("TEXT");
 
                 b.Property<string>("PasswordHash")
@@ -146,13 +155,21 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Role")
                     .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("UpdatedAt")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Username")
                     .IsRequired()
+                    .HasMaxLength(50)
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
+
+                b.HasIndex("Username")
+                    .IsUnique();
 
                 b.ToTable("Staff");
             });

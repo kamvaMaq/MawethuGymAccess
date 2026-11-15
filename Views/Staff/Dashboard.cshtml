@@ -1,0 +1,57 @@
+@model MawethuGym.Web.ViewModels.StaffDashboardViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Staff Overview";
+    var today = DateTime.UtcNow.Date;
+    var config = new
+    {
+        staffName = Context.Session.GetString("StaffName") ?? "Team member",
+        staffRole = Context.Session.GetString("StaffRole") ?? "Staff",
+        activeMembers = (int)(ViewData["ActiveMembers"] ?? 0),
+        members = Model.Members.Select(member => new
+        {
+            member.Id,
+            member.MemberNumber,
+            member.FullName,
+            member.Email,
+            member.PlanType,
+            member.ExpiryDate,
+            isActive = member.ExpiryDate.Date >= today
+        }),
+        todayCheckIns = Model.TodayCheckIns.Select(checkIn => new
+        {
+            memberNumber = checkIn.Member?.MemberNumber ?? "Unknown",
+            memberName = checkIn.Member?.FullName ?? "Unknown",
+            checkIn.Timestamp,
+            checkIn.Method,
+            checkIn.IsOverride
+        }),
+        flash = new
+        {
+            success = TempData["Success"] as string,
+            error = TempData["Error"] as string
+        },
+        urls = new
+        {
+            registerMember = Url.Action("RegisterClient", "Staff"),
+            recordPayment = Url.Action("RecordPayment", "Staff"),
+            checkIn = Url.Action("CheckIn", "Staff"),
+            members = Url.Action("Members", "Staff"),
+            faceScanner = Url.Action("FaceScanner", "Staff"),
+            gymRegister = Url.Action("GymRegister", "Staff")
+        }
+    };
+    var serializedConfig = JsonSerializer.Serialize(config, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+
+@Html.AntiForgeryToken()
+<div id="staff-dashboard-root"></div>
+<script id="staff-dashboard-config" type="application/json">@Html.Raw(serializedConfig)</script>
+
+@section Styles {
+    <link rel="stylesheet" href="~/app/staff.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script type="module" src="~/app/staff.js" asp-append-version="true"></script>
+}

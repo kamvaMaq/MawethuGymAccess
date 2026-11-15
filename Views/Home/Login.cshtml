@@ -1,0 +1,26 @@
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Sign in";
+    Layout = "_AuthLayout";
+    var config = new
+    {
+        loginUrl = Url.Action("Login", "Home"),
+        homeUrl = Url.Action("Index", "Home"),
+        username = ViewData.ModelState["username"]?.AttemptedValue ?? string.Empty,
+        errors = ViewData.ModelState.Values
+            .SelectMany(state => state.Errors)
+            .Select(error => error.ErrorMessage)
+            .Where(message => !string.IsNullOrWhiteSpace(message))
+            .Distinct()
+            .ToArray()
+    };
+    var serializedConfig = JsonSerializer.Serialize(config, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+
+@Html.AntiForgeryToken()
+<div id="login-root"></div>
+<script id="login-config" type="application/json">@Html.Raw(serializedConfig)</script>
+
+@section Scripts {
+    <script type="module" src="~/app/login.js" asp-append-version="true"></script>
+}

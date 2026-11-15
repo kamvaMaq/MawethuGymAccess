@@ -1,0 +1,15 @@
+@model IReadOnlyList<MawethuGym.Web.Models.CheckIn>
+@{
+    ViewData["Title"] = "Gym Register";
+}
+<div class="mb-4"><small class="text-uppercase text-muted">Staff workspace</small><h1 class="h2 text-white">Today's gym register</h1><p class="text-muted">All times are shown in UTC.</p></div>
+<section class="card-custom"><div class="table-responsive"><table class="table table-dark table-hover align-middle">
+    <thead><tr><th>Member #</th><th>Name</th><th>Time</th><th>Method</th><th>Override</th></tr></thead>
+    <tbody>
+    @foreach (var checkIn in Model)
+    {
+        <tr><td>@(checkIn.Member?.MemberNumber ?? "Unknown")</td><td>@(checkIn.Member?.FullName ?? "Unknown")</td><td>@checkIn.Timestamp.ToString("HH:mm:ss")</td><td>@checkIn.Method</td><td>@(checkIn.IsOverride ? "Yes" : "No")</td></tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="5" class="text-muted">No check-ins recorded today.</td></tr> }
+    </tbody>
+</table></div></section>

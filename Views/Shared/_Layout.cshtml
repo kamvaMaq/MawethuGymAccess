@@ -3,109 +3,114 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0D100F" />
     <title>@ViewData["Title"] - Mawethu Gym Access</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/portal-shell.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
-    <style>
-        body {
-            background-color: #0E0F11;
-            color: #FFFFFF;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            min-height: 100vh;
-        }
-        .sidebar {
-            width: 260px;
-            background-color: #121417;
-            border-right: 1px solid #1E2124;
-            position: fixed;
-            top: 0;
-            bottom: 0;
-            left: 0;
-            padding: 20px;
-        }
-        .main-content {
-            margin-left: 260px;
-            padding: 30px;
-            background-color: #0E0F11;
-            min-height: 100vh;
-        }
-        .nav-link-custom {
-            color: #8C929B;
-            padding: 10px 15px;
-            border-radius: 8px;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 5px;
-            font-weight: 500;
-        }
-        .nav-link-custom:hover, .nav-link-custom.active {
-            background-color: #1E2124;
-            color: #D4E84A;
-        }
-        .card-custom {
-            background-color: #16181C;
-            border: 1px solid #1E2124;
-            border-radius: 12px;
-            padding: 24px;
-        }
-        .btn-lemon {
-            background-color: #D4E84A;
-            color: #0E0F11;
-            font-weight: bold;
-            border-radius: 8px;
-        }
-        .btn-lemon:hover {
-            background-color: #bece3c;
-            color: #0E0F11;
-        }
-    </style>
 </head>
-<body>
-    <!-- Sidebar Navigation -->
-    <div class="sidebar d-flex flex-column justify-content-between">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-4 px-2">
-                <div class="bg-warning text-dark fw-bold rounded px-2 py-1 fs-5">M</div>
-                <div>
-                    <h6 class="mb-0 fw-bold text-white">MAWETHU <span style="color: #D4E84A;">GYM</span></h6>
-                    <small class="text-success" style="font-size: 11px;">● Front desk online</small>
+<body class="portal-body">
+    @{
+        var staffRole = Context.Session.GetString("StaffRole");
+        var isStaff = staffRole is "FrontDesk" or "Staff";
+        var currentName = Context.Session.GetString("StaffName")
+            ?? Context.Session.GetString("MemberNumber")
+            ?? "Visitor";
+    }
+    <div class="portal-scrim" data-sidebar-close></div>
+    <div class="portal-frame">
+        <aside class="portal-sidebar" id="portal-sidebar" aria-label="Gym portal navigation">
+            <div class="portal-brand">
+                <a asp-controller="Home" asp-action="Index" class="portal-brand-link">
+                    <img src="~/images/logo.jpg" alt="" />
+                    <span><strong>MAWETHU <em>GYM</em></strong><small>ACCESS PLATFORM</small></span>
+                </a>
+                <button class="portal-close" type="button" aria-label="Close navigation" data-sidebar-close>
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="portal-nav-group">
+                <span class="portal-nav-label">@(isStaff ? "STAFF WORKSPACE" : "MEMBER SPACE")</span>
+                <nav class="portal-nav">
+                    @if (isStaff)
+                    {
+                        <a asp-controller="Staff" asp-action="Dashboard" class="portal-nav-link">
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i><span>Overview</span>
+                        </a>
+                        <a asp-controller="Staff" asp-action="Members" class="portal-nav-link">
+                            <i class="bi bi-people" aria-hidden="true"></i><span>Members</span>
+                        </a>
+                        <a asp-controller="Staff" asp-action="FaceScanner" class="portal-nav-link">
+                            <i class="bi bi-person-bounding-box" aria-hidden="true"></i><span>Face check-in</span>
+                        </a>
+                        <a asp-controller="Staff" asp-action="GymRegister" class="portal-nav-link">
+                            <i class="bi bi-journal-check" aria-hidden="true"></i><span>Gym register</span>
+                        </a>
+                        <a asp-controller="Staff" asp-action="Settings" class="portal-nav-link">
+                            <i class="bi bi-gear" aria-hidden="true"></i><span>Settings</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Member" asp-action="Portal" class="portal-nav-link">
+                            <i class="bi bi-grid-1x2" aria-hidden="true"></i><span>My portal</span>
+                        </a>
+                    }
+                </nav>
+            </div>
+
+            <div class="portal-sidebar-bottom">
+                <div class="portal-user">
+                    <span class="portal-avatar" aria-hidden="true">@string.Concat(currentName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[..1].ToUpperInvariant()))</span>
+                    <span class="portal-user-copy"><strong>@currentName</strong><small>@(staffRole ?? "Member")</small></span>
                 </div>
+                @if (staffRole != null || Context.Session.GetString("MemberNumber") != null)
+                {
+                    <form asp-controller="Home" asp-action="Logout" method="post">
+                        <button class="portal-logout" type="submit"><i class="bi bi-box-arrow-left" aria-hidden="true"></i><span>Log out</span></button>
+                    </form>
+                }
             </div>
+        </aside>
 
-            <div class="nav flex-column">
-                <a class="nav-link-custom active" asp-controller="Member" asp-action="AdminDashboard">
-                    <i class="bi bi-grid-1x2"></i> Dashboard
-                </a>
-                <a class="nav-link-custom" asp-controller="Member" asp-action="CheckIn">
-                    <i class="bi bi-camera"></i> Face scanner
-                </a>
-                <a class="nav-link-custom" asp-controller="Member" asp-action="Register">
-                    <i class="bi bi-person-plus"></i> Add member
-                </a>
-                <a class="nav-link-custom" asp-controller="Member" asp-action="AdminDashboard">
-                    <i class="bi bi-journal-text"></i> Gym register
-                </a>
-                <a class="nav-link-custom" asp-controller="Member" asp-action="ExportCheckIns">
-                    <i class="bi bi-download"></i> Download register
-                </a>
-            </div>
-        </div>
-
-        <div class="border-top border-secondary pt-3">
-            <small class="text-muted d-block">Operator</small>
-            <span class="text-white fw-bold">@Context.Session.GetString("StaffName") ?? "Staff"</span>
-            <a asp-action="StaffLogout" class="text-danger small d-block mt-1 text-decoration-none">Log out</a>
+        <div class="portal-main">
+            <header class="portal-topbar">
+                <button class="portal-menu-toggle" type="button" aria-label="Open navigation" aria-controls="portal-sidebar" aria-expanded="false" data-sidebar-toggle>
+                    <i class="bi bi-list" aria-hidden="true"></i>
+                </button>
+                <div class="portal-breadcrumb"><span>Mawethu Gym</span><i class="bi bi-chevron-right" aria-hidden="true"></i><strong>@ViewData["Title"]</strong></div>
+                <div class="portal-topbar-meta">
+                    <span class="portal-live-dot" aria-hidden="true"></span>
+                    <span>@(staffRole is "FrontDesk" or "Staff" ? staffRole : "Member access")</span>
+                    <time datetime="@DateTime.UtcNow.ToString("yyyy-MM-dd")">@DateTime.UtcNow.ToString("dd MMM yyyy")</time>
+                </div>
+            </header>
+            <main class="portal-content">
+                @RenderBody()
+            </main>
         </div>
     </div>
 
-    <!-- Main Content Area -->
-    <div class="main-content">
-        @RenderBody()
-    </div>
-
+    <script>
+        (() => {
+            const toggle = document.querySelector("[data-sidebar-toggle]");
+            const closeButtons = document.querySelectorAll("[data-sidebar-close]");
+            const close = () => {
+                document.body.classList.remove("portal-nav-open");
+                toggle?.setAttribute("aria-expanded", "false");
+            };
+            toggle?.addEventListener("click", () => {
+                const isOpen = document.body.classList.toggle("portal-nav-open");
+                toggle.setAttribute("aria-expanded", String(isOpen));
+            });
+            closeButtons.forEach((button) => button.addEventListener("click", close));
+            document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") close();
+            });
+        })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

@@ -1,5 +1,3 @@
-using System;
-
 namespace MawethuGym.Web.Models;
 
 public class Payment
@@ -9,7 +7,7 @@ public class Payment
         public Member? Member { get; set; }
         public decimal Amount { get; set; }
         public string Method { get; set; } = "Cash"; // Cash, Card, EFT
-        public DateTime Timestamp { get; set; } = DateTime.UtcNow;
+        public DateTime PaymentDate { get; set; } = DateTime.UtcNow;
         
         // Which staff accepted/processed this payment
         public int StaffId { get; set; }

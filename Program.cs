@@ -3,9 +3,11 @@ using MawethuGym.Web.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register SQLite Database Connection
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Data Source=mawethugym.db";
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlite("Data Source=mawethugym.db"));
+    options.UseSqlite(connectionString));
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
@@ -19,6 +21,14 @@ builder.Services.AddSession(options =>
 });
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await db.Database.MigrateAsync();
+    await DemoDataSeeder.SeedDevelopmentDataAsync(db, builder.Configuration);
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -36,8 +46,9 @@ app.UseSession();
 
 app.UseAuthorization();
 
+// Updated default route to point straight to Login
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
-app.Run();                                                                                                                                                                                                         
+app.Run();

@@ -1,0 +1,85 @@
+@model MawethuGym.Web.ViewModels.AdminDashboardViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    Layout = "_AdminLayout";
+    var today = DateTime.UtcNow.Date;
+    var currentStaffId = Context.Session.GetInt32("StaffId");
+    var latestPaymentByMember = Model.Payments
+        .OrderByDescending(payment => payment.PaymentDate)
+        .GroupBy(payment => payment.MemberId)
+        .ToDictionary(group => group.Key, group => group.First().Staff?.FullName);
+    var config = new
+    {
+        adminName = Context.Session.GetString("StaffName") ?? "Administrator",
+        adminRole = Context.Session.GetString("StaffRole") ?? "Admin",
+        currentStaffId,
+        totalMembers = Model.Members.Count,
+        activeMembers = Model.ActiveMembers,
+        totalStaff = Model.StaffMembers.Count,
+        paymentsCollected = Model.PaymentsCollected,
+        monthlyRevenue = Model.MonthlyRevenue,
+        planDistribution = Model.PlanDistribution,
+        staff = Model.StaffMembers.Select(staff => new
+        {
+            staff.Id,
+            staff.Username,
+            staff.FullName,
+            staff.Role,
+            staff.CreatedAt,
+            canDelete = staff.Id != currentStaffId &&
+                !Model.StaffMemberIdsWithAuditRecords.Contains(staff.Id),
+            isCurrentAccount = staff.Id == currentStaffId,
+            hasAuditRecords = Model.StaffMemberIdsWithAuditRecords.Contains(staff.Id)
+        }),
+        members = Model.Members.Select(member => new
+        {
+            member.Id,
+            member.MemberNumber,
+            member.FullName,
+            member.Email,
+            member.Phone,
+            member.PlanType,
+            member.ExpiryDate,
+            member.RegisteredByStaffId,
+            registeredByName = member.RegisteredByStaff?.FullName,
+            lastPaymentByName = latestPaymentByMember.TryGetValue(member.Id, out var paymentStaffName)
+                ? paymentStaffName
+                : null,
+            isActive = member.ExpiryDate.Date >= today
+        }),
+        payments = Model.Payments.Take(12).Select(payment => new
+        {
+            payment.Id,
+            memberNumber = payment.Member?.MemberNumber ?? "Unknown",
+            memberName = payment.Member?.FullName ?? "Unknown",
+            staffName = payment.Staff?.FullName ?? "Unknown",
+            payment.Amount,
+            payment.Method,
+            payment.PaymentDate
+        }),
+        flash = new
+        {
+            success = TempData["Success"] as string,
+            error = TempData["Error"] as string
+        },
+        urls = new
+        {
+            addStaff = Url.Action("AddStaff", "Admin"),
+            addMember = Url.Action("AddMember", "Admin"),
+            deleteStaff = Url.Action("DeleteStaff", "Admin"),
+            staffDashboard = Url.Action("Dashboard", "Staff"),
+            logout = Url.Action("Logout", "Home"),
+            login = Url.Action("Login", "Home")
+        }
+    };
+    var serializedConfig = JsonSerializer.Serialize(config, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+
+@Html.AntiForgeryToken()
+<div id="admin-dashboard-root"></div>
+<script id="admin-dashboard-config" type="application/json">@Html.Raw(serializedConfig)</script>
+
+@section Scripts {
+    <script type="module" src="~/app/admin.js" asp-append-version="true"></script>
+}

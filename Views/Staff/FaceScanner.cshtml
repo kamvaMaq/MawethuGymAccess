@@ -1,0 +1,24 @@
+@{
+    ViewData["Title"] = "Face Check-in";
+}
+
+<div class="face-scanner-page">
+    <div class="face-scanner-heading">
+        <div>
+            <p class="face-scanner-eyebrow">STAFF CHECK-IN</p>
+            <h1>Face check-in</h1>
+            <p>Optional camera check-in for members who have enrolled with consent.</p>
+        </div>
+        <a asp-controller="Staff" asp-action="Dashboard" class="btn btn-outline-light">Back to dashboard</a>
+    </div>
+    @Html.AntiForgeryToken()
+    <div id="face-scanner-root"></div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/app/scanner.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script type="module" src="~/app/scanner.js" asp-append-version="true"></script>
+}

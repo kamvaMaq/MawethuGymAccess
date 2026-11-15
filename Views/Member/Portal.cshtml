@@ -1,0 +1,50 @@
+@model MawethuGym.Web.ViewModels.MemberPortalViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "My Member Portal";
+    var config = new
+    {
+        member = new
+        {
+            Model.Member.Id,
+            Model.Member.FullName,
+            Model.Member.MemberNumber,
+            Model.Member.Email,
+            Model.Member.PlanType,
+            Model.Member.ExpiryDate,
+            Model.Member.CurrentWeightKg,
+            Model.Member.WeightGoalKg
+        },
+        totalVisits = Model.TotalVisits,
+        daysRemaining = Model.DaysRemaining,
+        hasActiveAccess = Model.HasActiveAccess,
+        recentCheckIns = Model.RecentCheckIns.Select(checkIn => new
+        {
+            checkIn.Timestamp,
+            checkIn.Method,
+            checkIn.IsOverride
+        }),
+        flash = new
+        {
+            success = TempData["Success"] as string,
+            error = TempData["Error"] as string
+        },
+        urls = new
+        {
+            updateWeightGoal = Url.Action("UpdateWeightGoal", "Member")
+        }
+    };
+    var serializedConfig = JsonSerializer.Serialize(config, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+
+@Html.AntiForgeryToken()
+<div id="member-portal-root"></div>
+<script id="member-portal-config" type="application/json">@Html.Raw(serializedConfig)</script>
+
+@section Styles {
+    <link rel="stylesheet" href="~/app/member.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script type="module" src="~/app/member.js" asp-append-version="true"></script>
+}

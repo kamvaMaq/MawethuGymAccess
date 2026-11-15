@@ -2088,19 +2088,19 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\Kamva.Maqinana\\.nuget\\packages\\": {}
+    "C:\\Users\\kmaqi\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Kamva.Maqinana\\OneDrive - UVU Africa\\Documents\\Project\\MawethuGymAccess\\MawethuGym.Web\\MawethuGym.Web.csproj",
+      "projectUniqueName": "C:\\Users\\kmaqi\\OneDrive\\Documents\\MawethuGymAccess\\MawethuGym.Web.csproj",
       "projectName": "MawethuGym.Web",
-      "projectPath": "C:\\Users\\Kamva.Maqinana\\OneDrive - UVU Africa\\Documents\\Project\\MawethuGymAccess\\MawethuGym.Web\\MawethuGym.Web.csproj",
-      "packagesPath": "C:\\Users\\Kamva.Maqinana\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Kamva.Maqinana\\OneDrive - UVU Africa\\Documents\\Project\\MawethuGymAccess\\MawethuGym.Web\\obj\\",
+      "projectPath": "C:\\Users\\kmaqi\\OneDrive\\Documents\\MawethuGymAccess\\MawethuGym.Web.csproj",
+      "packagesPath": "C:\\Users\\kmaqi\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\kmaqi\\OneDrive\\Documents\\MawethuGymAccess\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\Kamva.Maqinana\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "C:\\Users\\kmaqi\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net11.0"
