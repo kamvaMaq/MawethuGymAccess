@@ -83,6 +83,12 @@ h2 { margin-bottom: 1rem; font-size: clamp(2rem, 4vw, 3.35rem); }
 .location-image-label { position: absolute; bottom: 15px; left: 15px; padding: 9px 12px; border: 1px solid rgba(217,239,99,.55); border-radius: 8px; background: rgba(15,17,15,.9); color: var(--lemon); font-size: 11px; font-weight: 800; letter-spacing: .1em; }
 .location-copy h2 { margin-bottom: 17px; }
 .location-copy > p:not(.eyebrow) { color: var(--muted); font-size: 16px; }
+.location-details { display: grid; gap: 14px; margin: 22px 0 8px; }
+.location-details > div { display: grid; gap: 3px; }
+.location-details strong { color: var(--text); font-size: 14px; }
+.location-details address, .location-details a { margin: 0; color: var(--muted); font-size: 14px; font-style: normal; line-height: 1.55; }
+.location-details a { width: fit-content; color: var(--green); font-weight: 700; }
+.location-details a:hover { text-decoration: underline; }
 .directions-card { display: flex; align-items: center; gap: 13px; margin: 24px 0 16px; padding: 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .directions-card:hover { border-color: var(--lemon); }
 .map-pin { color: var(--lemon); font-size: 23px; }

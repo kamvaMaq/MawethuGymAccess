@@ -162,6 +162,16 @@ function LandingPage({ config }: { config: LandingConfig }) {
               Visit Mawethu Gym to meet the team, see the space, and find a membership that feels
               right for you.
             </p>
+            <div className="location-details">
+              <div>
+                <strong>Registered address</strong>
+                <address>Block 1 Job Creation · Mfuleni<br />Cape Town, Western Cape, 7100 · South Africa</address>
+              </div>
+              <div>
+                <strong>Need help?</strong>
+                <a href="tel:+27813387620">081 338 7620</a>
+              </div>
+            </div>
             <a className="directions-card" href={config.locationUrl} target="_blank" rel="noreferrer">
               <span className="map-pin" aria-hidden="true">⌖</span>
               <span><strong>Get directions</strong><small>Open Mawethu Gym in Google Maps</small></span>

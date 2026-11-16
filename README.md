@@ -16,6 +16,6 @@ The frontend build writes its bundles to `wwwroot/app` and the face-detection mo
 
 ## Optional face check-in
 
-Staff can open **Face check-in** from the staff dashboard. Members must be actively enrolled by staff after explicitly agreeing to this optional feature. Camera frames are processed in the browser; the saved face template is encrypted in the SQLite database. Staff can delete a member's saved template from the enrollment screen. Manual check-in remains available.
+Staff can capture three guided face views during registration only after the member explicitly agrees. Face check-in is optional: staff can register members who decline without collecting biometric data. Members must be actively enrolled to use the feature. Camera frames are processed in the browser; the averaged face template is encrypted in the SQLite database. Staff can delete a member's saved template from the enrollment screen. Manual check-in remains available.
 
 Camera access requires HTTPS or localhost. This face-matching flow does not provide liveness or spoof detection, so it should be treated as a convenience feature and not as proof of identity.

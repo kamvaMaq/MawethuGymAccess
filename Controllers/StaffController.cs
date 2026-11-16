@@ -250,15 +250,22 @@ public class StaffController : Controller
     {
         if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
 
-        if (!consentGiven)
+        float[]? descriptor = null;
+        if (!consentGiven && !string.IsNullOrWhiteSpace(descriptorJson))
         {
-            TempData["Error"] = "The member must be informed and consent to face check-in before registration.";
+            TempData["Error"] = "Face scan data cannot be submitted without the member's consent.";
             return RedirectToAction(nameof(Dashboard));
         }
-        if (!TryReadFaceDescriptor(descriptorJson, out var descriptor))
+
+        if (consentGiven)
         {
-            TempData["Error"] = "A valid face scan is required. Capture the member's face again.";
-            return RedirectToAction(nameof(Dashboard));
+            if (!TryReadFaceDescriptor(descriptorJson, out var validatedDescriptor))
+            {
+                TempData["Error"] = "A valid face scan is required when the member consents to face check-in.";
+                return RedirectToAction(nameof(Dashboard));
+            }
+
+            descriptor = validatedDescriptor;
         }
         if (string.IsNullOrWhiteSpace(fullName) || fullName.Length > 100 ||
             string.IsNullOrWhiteSpace(memberNumber) || memberNumber.Length > 20 ||
@@ -288,13 +295,17 @@ public class StaffController : Controller
             PlanType = planType,
             ExpiryDate = ExpiryForPlan(now, planType),
             RegisteredByStaffId = staffId,
-            BiometricConsentGiven = true,
-            FaceDescriptorJson = _faceTemplateProtector.Protect(JsonSerializer.Serialize(descriptor))
+            BiometricConsentGiven = consentGiven,
+            FaceDescriptorJson = descriptor == null
+                ? null
+                : _faceTemplateProtector.Protect(JsonSerializer.Serialize(descriptor))
         };
         _context.Members.Add(member);
 
         await _context.SaveChangesAsync();
-        TempData["Success"] = $"Member {member.MemberNumber} registered with face check-in enabled.";
+        TempData["Success"] = consentGiven
+            ? $"Member {member.MemberNumber} registered with face check-in enabled."
+            : $"Member {member.MemberNumber} registered without face check-in.";
         return RedirectToAction(nameof(Dashboard));
     }
 

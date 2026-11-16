@@ -72,9 +72,9 @@ function StaffDashboard({ config }: { config: StaffConfig }) {
       event.currentTarget.reportValidity();
       return;
     }
-    if (name === "register" && (!biometricConsent || !faceDescriptorJson)) {
+    if (name === "register" && biometricConsent && !faceDescriptorJson) {
       event.preventDefault();
-      setRegistrationError("Member consent and a successful face scan are required to register.");
+      setRegistrationError("Complete the face scan or uncheck consent to register without face check-in.");
       return;
     }
     setBusyForm(name);
@@ -109,7 +109,7 @@ function StaffDashboard({ config }: { config: StaffConfig }) {
 
       <section className="staff-action-grid">
         <motion.article className="portal-panel staff-form-panel" whileHover={{ y: -2 }}>
-          <PanelHeading icon={<UserRoundPlus />} eyebrow="MEMBER ACCESS" title="Register a member" description="Create an account and capture the member's face for check-in." />
+          <PanelHeading icon={<UserRoundPlus />} eyebrow="MEMBER ACCESS" title="Register a member" description="Create an account and, with the member's consent, capture their face for check-in." />
           <form action={config.urls.registerMember} method="post" className="portal-form-grid" onSubmit={startSubmit("register")}>
             <CsrfToken />
             <Field label="Full name" name="fullName" placeholder="e.g. Thabo Mokoena" required autoComplete="name" />
@@ -123,22 +123,24 @@ function StaffDashboard({ config }: { config: StaffConfig }) {
               </select>
             </label>
             <div className="staff-biometric-section">
-              <p className="staff-biometric-label"><Camera size={16} /> REQUIRED FACE SCAN</p>
-              <p className="staff-biometric-note">The camera image is processed on this device. Only an encrypted face template is saved for future face check-ins.</p>
+              <p className="staff-biometric-label"><Camera size={16} /> OPTIONAL FACE SCAN</p>
+              <p className="staff-biometric-note">
+                The camera image is processed on this device and is not saved. With consent, only an encrypted face template is stored for future face check-ins. Members may decline and register without face check-in.
+                {" "}<a href="/Home/Privacy#biometric-privacy-notice" target="_blank" rel="noreferrer">Biometric Privacy Notice</a>
+              </p>
               <label className="staff-biometric-consent">
                 <input
                   type="checkbox"
                   name="consentGiven"
                   value="true"
                   checked={biometricConsent}
-                  required
                   onChange={(event) => {
                     setBiometricConsent(event.target.checked);
                     setRegistrationError("");
                     if (!event.target.checked) setFaceDescriptorJson("");
                   }}
                 />
-                <span>The member has been informed about face check-in and explicitly consents to the encrypted face template being stored.</span>
+                <span>The member has been informed about face check-in and explicitly consents to the collection, processing, and secure storage of their face template.</span>
               </label>
               <RegistrationFaceCapture
                 canCapture={biometricConsent}
@@ -147,9 +149,9 @@ function StaffDashboard({ config }: { config: StaffConfig }) {
               <input type="hidden" name="descriptorJson" value={faceDescriptorJson} />
               {registrationError && <p className="staff-registration-error" role="alert">{registrationError}</p>}
             </div>
-            <button className="portal-primary-button form-submit" type="submit" disabled={busyForm === "register" || !biometricConsent || !faceDescriptorJson}>
+            <button className="portal-primary-button form-submit" type="submit" disabled={busyForm === "register"}>
               {busyForm === "register" ? <span className="portal-spinner" /> : <Plus size={17} />}
-              {busyForm === "register" ? "Registering…" : "Register member"}
+              {busyForm === "register" ? "Registering…" : biometricConsent ? "Register with face check-in" : "Register member"}
             </button>
           </form>
         </motion.article>
@@ -220,11 +222,14 @@ function RegistrationFaceCapture({ canCapture, onCaptured }: {
 }) {
   const [cameraActive, setCameraActive] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [capturing, setCapturing] = useState(false);
   const [captured, setCaptured] = useState(false);
-  const [status, setStatus] = useState("Consent is required before starting the camera.");
+  const [captureStep, setCaptureStep] = useState(0);
+  const [status, setStatus] = useState("Member consent is required before starting the camera.");
   const [error, setError] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const angleDescriptorsRef = useRef<number[][]>([]);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -240,7 +245,9 @@ function RegistrationFaceCapture({ canCapture, onCaptured }: {
     if (!canCapture) {
       stopCamera();
       setCaptured(false);
-      setStatus("Consent is required before starting the camera.");
+      setCaptureStep(0);
+      angleDescriptorsRef.current = [];
+      setStatus("Member consent is required before starting the camera.");
     }
   }, [canCapture, stopCamera]);
 
@@ -248,6 +255,8 @@ function RegistrationFaceCapture({ canCapture, onCaptured }: {
     if (!canCapture) return;
     setError("");
     setCaptured(false);
+    setCaptureStep(0);
+    angleDescriptorsRef.current = [];
     onCaptured(null);
     setPreparing(true);
     try {
@@ -275,7 +284,7 @@ function RegistrationFaceCapture({ canCapture, onCaptured }: {
       if (!videoRef.current) throw new Error("Camera preview is unavailable. Try again.");
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
-      setStatus("Centre one face in the frame and blink once to confirm.");
+      setStatus("Keep your face inside the frame. Face forward, then follow the prompts to slowly turn your head.");
       setCameraActive(true);
     } catch (cameraError) {
       stopCamera();
@@ -286,60 +295,50 @@ function RegistrationFaceCapture({ canCapture, onCaptured }: {
     }
   };
 
-  useEffect(() => {
-    if (!cameraActive) return;
-    let cancelled = false;
-    let eyesOpened = false;
-    let blinkDetected = false;
+  const captureAngle = async () => {
+    const video = videoRef.current;
+    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || capturing) return;
 
-    const scan = async () => {
-      try {
-        while (!cancelled) {
-          const video = videoRef.current;
-          if (video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-            const faces = await faceapi
-              .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.6 }))
-              .withFaceLandmarks(true)
-              .withFaceDescriptors();
-            if (faces.length === 1) {
-              const leftEye = eyeAspectRatio(faces[0].landmarks.getLeftEye());
-              const rightEye = eyeAspectRatio(faces[0].landmarks.getRightEye());
-              const eyesOpen = leftEye > 0.22 && rightEye > 0.22;
-              const eyesClosed = leftEye < 0.16 && rightEye < 0.16;
-              if (eyesOpen) {
-                if (blinkDetected) {
-                  onCaptured(Array.from(faces[0].descriptor));
-                  setCaptured(true);
-                  setStatus("Face scan complete. The camera image was not saved.");
-                  stopCamera();
-                  break;
-                }
-                eyesOpened = true;
-              } else if (eyesOpened && eyesClosed) {
-                blinkDetected = true;
-                setStatus("Blink detected. Reopen your eyes to confirm.");
-              }
-            } else {
-              eyesOpened = false;
-              blinkDetected = false;
-              setStatus(faces.length > 1
-                ? "More than one face is in frame. Ask others to step out."
-                : "Centre one face in the frame and blink once to confirm.");
-            }
-          }
-          await new Promise((resolve) => window.setTimeout(resolve, 180));
-        }
-      } catch (scanError) {
-        if (!cancelled) {
-          setError(scanError instanceof Error ? scanError.message : "Face scan failed. Try again.");
-          stopCamera();
-        }
+    setCapturing(true);
+    setError("");
+    try {
+      const faces = await faceapi
+        .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.6 }))
+        .withFaceLandmarks(true)
+        .withFaceDescriptors();
+      if (faces.length !== 1) {
+        setStatus(faces.length > 1
+          ? "More than one face is in frame. Ask others to step out, then capture this view again."
+          : "No clear face was found. Adjust the lighting and position, then capture this view again.");
+        return;
       }
-    };
 
-    void scan();
-    return () => { cancelled = true; };
-  }, [cameraActive, onCaptured, stopCamera]);
+      const descriptors = [...angleDescriptorsRef.current, Array.from(faces[0].descriptor)];
+      angleDescriptorsRef.current = descriptors;
+      if (descriptors.length < 3) {
+        setCaptureStep(descriptors.length);
+        setStatus(descriptors.length === 1
+          ? "Captured the front view. Slowly turn your head to one side and hold still for the next capture."
+          : "Captured one turned view. Slowly turn to the opposite side and hold still for the final capture.");
+        return;
+      }
+
+      const averagedDescriptor = descriptors[0].map((_, index) =>
+        descriptors.reduce((total, descriptor) => total + descriptor[index], 0) / descriptors.length
+      );
+      onCaptured(averagedDescriptor);
+      setCaptured(true);
+      setStatus("Face scan complete. The three-view template will be saved securely with the member registration.");
+      stopCamera();
+    } catch (scanError) {
+      angleDescriptorsRef.current = [];
+      onCaptured(null);
+      setError(scanError instanceof Error ? scanError.message : "Face scan failed. Try again.");
+      stopCamera();
+    } finally {
+      setCapturing(false);
+    }
+  };
 
   return (
     <div className="staff-face-capture">
@@ -364,7 +363,7 @@ function RegistrationFaceCapture({ canCapture, onCaptured }: {
         <span />
         <p>{error || status}</p>
       </div>
-      <strong className="staff-blink-prompt">{captured ? "Biometric captured" : cameraActive ? "Blink to confirm" : "Face scan required"}</strong>
+      <strong className="staff-blink-prompt">{captured ? "Three-view face scan complete" : cameraActive ? "Capture each prompted view" : "Face scan optional"}</strong>
       {!cameraActive && (
         <button type="button" className="staff-face-button" onClick={() => void startCamera()} disabled={!canCapture || preparing}>
           <Camera size={16} />
@@ -372,19 +371,18 @@ function RegistrationFaceCapture({ canCapture, onCaptured }: {
         </button>
       )}
       {cameraActive && (
-        <button type="button" className="staff-face-cancel" onClick={() => { stopCamera(); setStatus("Camera stopped. Start a new scan to continue."); }}>
-          Stop camera
-        </button>
+        <>
+          <button type="button" className="staff-face-button" onClick={() => void captureAngle()} disabled={capturing}>
+            <Camera size={16} />
+            {capturing ? "Capturing view…" : captureStep === 0 ? "Capture front view" : captureStep === 1 ? "Capture first turned view" : "Capture opposite turned view"}
+          </button>
+          <button type="button" className="staff-face-cancel" onClick={() => { stopCamera(); angleDescriptorsRef.current = []; setCaptureStep(0); setStatus("Camera stopped. Start a new scan to continue."); }}>
+            Stop camera
+          </button>
+        </>
       )}
     </div>
   );
-}
-
-function eyeAspectRatio(points: Array<{ x: number; y: number }>) {
-  if (points.length < 6) return 1;
-  const distance = (first: number, second: number) =>
-    Math.hypot(points[first].x - points[second].x, points[first].y - points[second].y);
-  return (distance(1, 5) + distance(2, 4)) / (2 * distance(0, 3));
 }
 
 function StaffStat({ icon, label, value, detail, tone }: { icon: ReactNode; label: string; value: string; detail: string; tone: string }) {
