@@ -38,6 +38,7 @@ function LandingPage({ config }: { config: LandingConfig }) {
               MAWETHU <strong>GYM</strong>
             </span>
           </a>
+          <button type="button" className="theme-toggle landing-theme-toggle" data-theme-toggle aria-label="Toggle light and dark mode" title="Toggle light and dark mode">Theme</button>
           <button
             className="menu-toggle"
             type="button"

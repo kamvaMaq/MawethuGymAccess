@@ -147,56 +147,5 @@ namespace MawethuGym.Web.Controllers
             return RedirectToAction("Dashboard");
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddMember(string fullName, string memberNumber, string email, string phone, string planType)
-        {
-            if (!IsAdminAuthenticated()) return RedirectToAction("Login", "Home");
-
-            if (string.IsNullOrWhiteSpace(fullName) || fullName.Length > 100 ||
-                string.IsNullOrWhiteSpace(memberNumber) || memberNumber.Length > 20 ||
-                string.IsNullOrWhiteSpace(email) || email.Length > 254 || string.IsNullOrWhiteSpace(planType) ||
-                !IsValidPlan(planType) || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
-            {
-                TempData["Error"] = "Complete all required member fields.";
-                return RedirectToAction(nameof(Dashboard));
-            }
-
-            memberNumber = memberNumber.Trim().ToUpperInvariant();
-            email = email.Trim().ToLowerInvariant();
-            if (await _context.Members.AnyAsync(m => m.MemberNumber == memberNumber || m.Email.ToLower() == email))
-            {
-                TempData["Error"] = "That member number or email is already registered.";
-                return RedirectToAction(nameof(Dashboard));
-            }
-
-            var staffId = HttpContext.Session.GetInt32("StaffId");
-            var member = new Member
-            {
-                FullName = fullName.Trim(),
-                MemberNumber = memberNumber,
-                Email = email,
-                Phone = phone?.Trim() ?? string.Empty,
-                PlanType = planType,
-                ExpiryDate = ExpiryForPlan(DateTime.UtcNow, planType),
-                RegisteredByStaffId = staffId
-            };
-            _context.Members.Add(member);
-            await _context.SaveChangesAsync();
-            TempData["Success"] = $"Member {member.MemberNumber} registered.";
-            return RedirectToAction(nameof(Dashboard));
-        }
-
-        private static DateTime ExpiryForPlan(DateTime start, string planType) =>
-            start.AddMonths(planType switch
-            {
-                "3 Months" => 3,
-                "6 Months" => 6,
-                "1 Year" => 12,
-                _ => 1
-            });
-
-        private static bool IsValidPlan(string planType) =>
-            planType is "1 Month" or "3 Months" or "6 Months" or "1 Year";
     }
 }

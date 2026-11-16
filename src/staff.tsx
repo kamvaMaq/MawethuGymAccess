@@ -1,10 +1,11 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { motion } from "framer-motion";
 import {
   Activity, ArrowRight, BadgeCheck, CalendarDays, Camera, Check, CircleAlert,
-  Clock3, CreditCard, Dumbbell, Plus, Search, UserRoundPlus, Users
+  Clock3, Dumbbell, Plus, UserRoundPlus, Users
 } from "lucide-react";
+import * as faceapi from "@vladmandic/face-api";
 import "./staff.css";
 
 interface MemberOption {
@@ -34,7 +35,6 @@ interface StaffConfig {
   flash: { success?: string; error?: string };
   urls: {
     registerMember: string;
-    recordPayment: string;
     checkIn: string;
     members: string;
     faceScanner: string;
@@ -44,6 +44,7 @@ interface StaffConfig {
 
 const configElement = document.getElementById("staff-dashboard-config");
 const rootElement = document.getElementById("staff-dashboard-root");
+let faceModelsLoading: Promise<void> | null = null;
 
 if (configElement && rootElement) {
   const config = JSON.parse(configElement.textContent ?? "{}") as StaffConfig;
@@ -58,20 +59,22 @@ function getAntiForgeryToken() {
 }
 
 function StaffDashboard({ config }: { config: StaffConfig }) {
-  const [memberSearch, setMemberSearch] = useState("");
   const [busyForm, setBusyForm] = useState<string | null>(null);
+  const [faceDescriptorJson, setFaceDescriptorJson] = useState("");
+  const [biometricConsent, setBiometricConsent] = useState(false);
+  const [registrationError, setRegistrationError] = useState("");
   const todayLabel = dateFormat.format(new Date());
   const availableMembers = useMemo(() => config.members.filter((member) => member.isActive), [config.members]);
-  const matchingMembers = useMemo(() => {
-    const query = memberSearch.trim().toLowerCase();
-    return config.members.filter((member) => !query ||
-      `${member.fullName} ${member.memberNumber} ${member.email}`.toLowerCase().includes(query));
-  }, [config.members, memberSearch]);
 
   const startSubmit = (name: string) => (event: FormEvent<HTMLFormElement>) => {
     if (!event.currentTarget.checkValidity()) {
       event.preventDefault();
       event.currentTarget.reportValidity();
+      return;
+    }
+    if (name === "register" && (!biometricConsent || !faceDescriptorJson)) {
+      event.preventDefault();
+      setRegistrationError("Member consent and a successful face scan are required to register.");
       return;
     }
     setBusyForm(name);
@@ -106,7 +109,7 @@ function StaffDashboard({ config }: { config: StaffConfig }) {
 
       <section className="staff-action-grid">
         <motion.article className="portal-panel staff-form-panel" whileHover={{ y: -2 }}>
-          <PanelHeading icon={<UserRoundPlus />} eyebrow="MEMBER ACCESS" title="Register a member" description="Create an account and optionally record its first payment." />
+          <PanelHeading icon={<UserRoundPlus />} eyebrow="MEMBER ACCESS" title="Register a member" description="Create an account and capture the member's face for check-in." />
           <form action={config.urls.registerMember} method="post" className="portal-form-grid" onSubmit={startSubmit("register")}>
             <CsrfToken />
             <Field label="Full name" name="fullName" placeholder="e.g. Thabo Mokoena" required autoComplete="name" />
@@ -119,22 +122,32 @@ function StaffDashboard({ config }: { config: StaffConfig }) {
                 <option>1 Month</option><option>3 Months</option><option>6 Months</option><option>1 Year</option>
               </select>
             </label>
-            <div className="staff-initial-payment">
-              <div className="initial-payment-heading">
-                <span>Collect initial payment <small>Optional</small></span>
-                <span className="initial-payment-note">Recorded under your staff account</span>
-              </div>
-              <div className="portal-form-grid">
-                <Field label="Amount (R)" name="initialPaymentAmount" type="number" placeholder="e.g. 260" min="0.01" step="0.01" />
-                <label className="portal-field">
-                  <span>Payment method</span>
-                  <select name="initialPaymentMethod" defaultValue="Cash">
-                    <option>Cash</option><option>Card</option><option>EFT</option>
-                  </select>
-                </label>
-              </div>
+            <div className="staff-biometric-section">
+              <p className="staff-biometric-label"><Camera size={16} /> REQUIRED FACE SCAN</p>
+              <p className="staff-biometric-note">The camera image is processed on this device. Only an encrypted face template is saved for future face check-ins.</p>
+              <label className="staff-biometric-consent">
+                <input
+                  type="checkbox"
+                  name="consentGiven"
+                  value="true"
+                  checked={biometricConsent}
+                  required
+                  onChange={(event) => {
+                    setBiometricConsent(event.target.checked);
+                    setRegistrationError("");
+                    if (!event.target.checked) setFaceDescriptorJson("");
+                  }}
+                />
+                <span>The member has been informed about face check-in and explicitly consents to the encrypted face template being stored.</span>
+              </label>
+              <RegistrationFaceCapture
+                canCapture={biometricConsent}
+                onCaptured={(descriptor) => setFaceDescriptorJson(descriptor ? JSON.stringify(descriptor) : "")}
+              />
+              <input type="hidden" name="descriptorJson" value={faceDescriptorJson} />
+              {registrationError && <p className="staff-registration-error" role="alert">{registrationError}</p>}
             </div>
-            <button className="portal-primary-button form-submit" type="submit" disabled={busyForm === "register"}>
+            <button className="portal-primary-button form-submit" type="submit" disabled={busyForm === "register" || !biometricConsent || !faceDescriptorJson}>
               {busyForm === "register" ? <span className="portal-spinner" /> : <Plus size={17} />}
               {busyForm === "register" ? "Registering…" : "Register member"}
             </button>
@@ -164,32 +177,6 @@ function StaffDashboard({ config }: { config: StaffConfig }) {
             <a className="portal-subtle-link" href={config.urls.faceScanner}><Camera size={16} /> Use face check-in <ArrowRight size={15} /></a>
           </motion.article>
 
-          <motion.article className="portal-panel staff-payment-panel" whileHover={{ y: -2 }}>
-            <PanelHeading icon={<CreditCard />} eyebrow="RENEWALS" title="Record a payment" description="Collect a renewal payment and extend membership access." />
-            <form action={config.urls.recordPayment} method="post" className="portal-form-grid" onSubmit={startSubmit("payment")}>
-              <CsrfToken />
-              <label className="portal-field staff-member-picker">
-                <span>Member <b>*</b></span>
-                <div className="portal-search-control"><Search size={16} /><input type="search" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder="Filter members" aria-label="Filter members for payment" /></div>
-                <select name="memberId" defaultValue="" required>
-                  <option value="" disabled>Select a member</option>
-                  {matchingMembers.map((member) => (
-                    <option value={member.id} key={member.id}>{member.memberNumber} · {member.fullName}{member.isActive ? "" : " · Expired"}</option>
-                  ))}
-                </select>
-              </label>
-              <Field label="Amount (R)" name="amount" type="number" placeholder="e.g. 260" min="0.01" step="0.01" required />
-              <label className="portal-field">
-                <span>Payment method <b>*</b></span>
-                <select name="method" defaultValue="Cash" required><option>Cash</option><option>Card</option><option>EFT</option></select>
-              </label>
-              <button className="portal-primary-button form-submit" type="submit" disabled={busyForm === "payment"}>
-                {busyForm === "payment" ? <span className="portal-spinner" /> : <CreditCard size={16} />}
-                {busyForm === "payment" ? "Saving payment…" : "Record payment"}
-              </button>
-            </form>
-            <p className="portal-form-note">Payment records are available to administrators only.</p>
-          </motion.article>
         </div>
       </section>
 
@@ -225,6 +212,179 @@ function StaffDashboard({ config }: { config: StaffConfig }) {
       </div>
     </div>
   );
+}
+
+function RegistrationFaceCapture({ canCapture, onCaptured }: {
+  canCapture: boolean;
+  onCaptured: (descriptor: number[] | null) => void;
+}) {
+  const [cameraActive, setCameraActive] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [captured, setCaptured] = useState(false);
+  const [status, setStatus] = useState("Consent is required before starting the camera.");
+  const [error, setError] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setCameraActive(false);
+  }, []);
+
+  useEffect(() => () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  useEffect(() => {
+    if (!canCapture) {
+      stopCamera();
+      setCaptured(false);
+      setStatus("Consent is required before starting the camera.");
+    }
+  }, [canCapture, stopCamera]);
+
+  const startCamera = async () => {
+    if (!canCapture) return;
+    setError("");
+    setCaptured(false);
+    onCaptured(null);
+    setPreparing(true);
+    try {
+      if (!faceModelsLoading) {
+        faceModelsLoading = Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri("/models/face"),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri("/models/face"),
+          faceapi.nets.faceRecognitionNet.loadFromUri("/models/face")
+        ]).then(() => undefined).catch((loadError: unknown) => {
+          faceModelsLoading = null;
+          throw loadError;
+        });
+      }
+      setStatus("Preparing the on-device face scanner…");
+      await faceModelsLoading;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Camera access requires HTTPS or localhost.");
+      }
+      setStatus("Waiting for camera permission…");
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+      streamRef.current = stream;
+      if (!videoRef.current) throw new Error("Camera preview is unavailable. Try again.");
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+      setStatus("Centre one face in the frame and blink once to confirm.");
+      setCameraActive(true);
+    } catch (cameraError) {
+      stopCamera();
+      setStatus("Camera is not active.");
+      setError(cameraError instanceof Error ? cameraError.message : "Camera setup failed. Try again.");
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!cameraActive) return;
+    let cancelled = false;
+    let eyesOpened = false;
+    let blinkDetected = false;
+
+    const scan = async () => {
+      try {
+        while (!cancelled) {
+          const video = videoRef.current;
+          if (video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+            const faces = await faceapi
+              .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.6 }))
+              .withFaceLandmarks(true)
+              .withFaceDescriptors();
+            if (faces.length === 1) {
+              const leftEye = eyeAspectRatio(faces[0].landmarks.getLeftEye());
+              const rightEye = eyeAspectRatio(faces[0].landmarks.getRightEye());
+              const eyesOpen = leftEye > 0.22 && rightEye > 0.22;
+              const eyesClosed = leftEye < 0.16 && rightEye < 0.16;
+              if (eyesOpen) {
+                if (blinkDetected) {
+                  onCaptured(Array.from(faces[0].descriptor));
+                  setCaptured(true);
+                  setStatus("Face scan complete. The camera image was not saved.");
+                  stopCamera();
+                  break;
+                }
+                eyesOpened = true;
+              } else if (eyesOpened && eyesClosed) {
+                blinkDetected = true;
+                setStatus("Blink detected. Reopen your eyes to confirm.");
+              }
+            } else {
+              eyesOpened = false;
+              blinkDetected = false;
+              setStatus(faces.length > 1
+                ? "More than one face is in frame. Ask others to step out."
+                : "Centre one face in the frame and blink once to confirm.");
+            }
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 180));
+        }
+      } catch (scanError) {
+        if (!cancelled) {
+          setError(scanError instanceof Error ? scanError.message : "Face scan failed. Try again.");
+          stopCamera();
+        }
+      }
+    };
+
+    void scan();
+    return () => { cancelled = true; };
+  }, [cameraActive, onCaptured, stopCamera]);
+
+  return (
+    <div className="staff-face-capture">
+      <div className={`staff-face-camera${cameraActive ? " is-active" : ""}`}>
+        <video ref={videoRef} autoPlay muted playsInline aria-label="Live member face scan" />
+        {!cameraActive && !captured && (
+          <div className="staff-face-placeholder">
+            <Users size={34} aria-hidden="true" />
+            <strong>Camera ready</strong>
+          </div>
+        )}
+        {cameraActive && (
+          <>
+            <div className="staff-face-oval" aria-hidden="true" />
+            <div className="staff-face-corners" aria-hidden="true"><i /><i /><i /><i /></div>
+            <div className="staff-face-scanline" aria-hidden="true" />
+          </>
+        )}
+        {captured && <span className="staff-face-captured"><Check size={18} /> Face captured</span>}
+      </div>
+      <div className={`staff-face-status${error ? " has-error" : ""}`} role={error ? "alert" : "status"} aria-live="polite">
+        <span />
+        <p>{error || status}</p>
+      </div>
+      <strong className="staff-blink-prompt">{captured ? "Biometric captured" : cameraActive ? "Blink to confirm" : "Face scan required"}</strong>
+      {!cameraActive && (
+        <button type="button" className="staff-face-button" onClick={() => void startCamera()} disabled={!canCapture || preparing}>
+          <Camera size={16} />
+          {preparing ? "Preparing camera…" : captured ? "Capture again" : "Start face scan"}
+        </button>
+      )}
+      {cameraActive && (
+        <button type="button" className="staff-face-cancel" onClick={() => { stopCamera(); setStatus("Camera stopped. Start a new scan to continue."); }}>
+          Stop camera
+        </button>
+      )}
+    </div>
+  );
+}
+
+function eyeAspectRatio(points: Array<{ x: number; y: number }>) {
+  if (points.length < 6) return 1;
+  const distance = (first: number, second: number) =>
+    Math.hypot(points[first].x - points[second].x, points[first].y - points[second].y);
+  return (distance(1, 5) + distance(2, 4)) / (2 * distance(0, 3));
 }
 
 function StaffStat({ icon, label, value, detail, tone }: { icon: ReactNode; label: string; value: string; detail: string; tone: string }) {

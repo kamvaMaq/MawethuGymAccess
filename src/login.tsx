@@ -58,7 +58,10 @@ function LoginPage({ config }: { config: LoginConfig }) {
       </section>
 
       <section className="login-panel">
-        <div className="login-panel-top"><span className="login-secure"><LockKeyhole size={15} /> SECURE SIGN IN</span></div>
+        <div className="login-panel-top">
+          <button type="button" className="theme-toggle" data-theme-toggle aria-label="Toggle light and dark mode" title="Toggle light and dark mode">Theme</button>
+          <span className="login-secure"><LockKeyhole size={15} /> SECURE SIGN IN</span>
+        </div>
         <motion.div className="login-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3 }}>
           <a className="login-logo mobile-login-logo" href={config.homeUrl}>
             <img src="/images/logo.jpg" alt="" />

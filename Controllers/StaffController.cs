@@ -238,30 +238,34 @@ public class StaffController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(8192)]
     public async Task<IActionResult> RegisterClient(
         string fullName,
         string memberNumber,
         string email,
         string phone,
         string planType,
-        decimal? initialPaymentAmount,
-        string? initialPaymentMethod)
+        bool consentGiven,
+        string? descriptorJson)
     {
         if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
 
+        if (!consentGiven)
+        {
+            TempData["Error"] = "The member must be informed and consent to face check-in before registration.";
+            return RedirectToAction(nameof(Dashboard));
+        }
+        if (!TryReadFaceDescriptor(descriptorJson, out var descriptor))
+        {
+            TempData["Error"] = "A valid face scan is required. Capture the member's face again.";
+            return RedirectToAction(nameof(Dashboard));
+        }
         if (string.IsNullOrWhiteSpace(fullName) || fullName.Length > 100 ||
             string.IsNullOrWhiteSpace(memberNumber) || memberNumber.Length > 20 ||
             string.IsNullOrWhiteSpace(email) || email.Length > 254 || string.IsNullOrWhiteSpace(planType) ||
             !IsValidPlan(planType) || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
         {
             TempData["Error"] = "Complete all required member fields.";
-            return RedirectToAction(nameof(Dashboard));
-        }
-
-        if (initialPaymentAmount.HasValue &&
-            (initialPaymentAmount.Value <= 0 || initialPaymentMethod is not ("Cash" or "Card" or "EFT")))
-        {
-            TempData["Error"] = "Enter a positive initial payment amount and choose a valid payment method.";
             return RedirectToAction(nameof(Dashboard));
         }
 
@@ -283,60 +287,14 @@ public class StaffController : Controller
             Phone = phone?.Trim() ?? string.Empty,
             PlanType = planType,
             ExpiryDate = ExpiryForPlan(now, planType),
-            RegisteredByStaffId = staffId
+            RegisteredByStaffId = staffId,
+            BiometricConsentGiven = true,
+            FaceDescriptorJson = _faceTemplateProtector.Protect(JsonSerializer.Serialize(descriptor))
         };
         _context.Members.Add(member);
 
-        if (initialPaymentAmount.HasValue)
-        {
-            _context.Payments.Add(new Payment
-            {
-                Member = member,
-                StaffId = staffId!.Value,
-                Amount = initialPaymentAmount.Value,
-                Method = initialPaymentMethod!,
-                PaymentDate = now
-            });
-        }
-
         await _context.SaveChangesAsync();
-        TempData["Success"] = initialPaymentAmount.HasValue
-            ? $"Member {member.MemberNumber} registered and the initial payment was recorded."
-            : $"Member {member.MemberNumber} registered successfully.";
-        return RedirectToAction(nameof(Dashboard));
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RecordPayment(int memberId, decimal amount, string method)
-    {
-        if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
-        if (amount <= 0 || method is not ("Cash" or "Card" or "EFT"))
-        {
-            TempData["Error"] = "Enter a positive amount and choose a valid payment method.";
-            return RedirectToAction(nameof(Dashboard));
-        }
-
-        var member = await _context.Members.FindAsync(memberId);
-        var staffId = HttpContext.Session.GetInt32("StaffId");
-        if (member == null || !staffId.HasValue)
-        {
-            TempData["Error"] = "Select a valid member and try again.";
-            return RedirectToAction(nameof(Dashboard));
-        }
-
-        var now = DateTime.UtcNow;
-        member.ExpiryDate = ExpiryForPlan(member.ExpiryDate > now ? member.ExpiryDate : now, member.PlanType);
-        _context.Payments.Add(new Payment
-        {
-            MemberId = member.Id,
-            StaffId = staffId.Value,
-            Amount = amount,
-            Method = method,
-            PaymentDate = now
-        });
-        await _context.SaveChangesAsync();
-        TempData["Success"] = "Payment recorded and membership extended.";
+        TempData["Success"] = $"Member {member.MemberNumber} registered with face check-in enabled.";
         return RedirectToAction(nameof(Dashboard));
     }
 

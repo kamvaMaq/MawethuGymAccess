@@ -6,10 +6,15 @@
     <meta name="theme-color" content="#0D100F" />
     <title>@ViewData["Title"] - Mawethu Gym Access</title>
     <link rel="stylesheet" href="~/app/login.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/light-mode.css" asp-append-version="true" />
+    <script>
+        document.documentElement.dataset.theme = localStorage.getItem("mawethu-theme") === "light" ? "light" : "dark";
+    </script>
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
+<body class="auth-body">
     @RenderBody()
+    <script src="~/js/theme-toggle.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

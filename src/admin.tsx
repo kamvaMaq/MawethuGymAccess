@@ -60,7 +60,7 @@ interface AdminConfig {
   members: MemberRow[];
   payments: PaymentRow[];
   flash: { success?: string; error?: string };
-  urls: { addStaff: string; addMember: string; deleteStaff: string; staffDashboard: string; logout: string; login: string };
+  urls: { addStaff: string; deleteStaff: string; staffDashboard: string; logout: string; login: string };
 }
 
 const configElement = document.getElementById("admin-dashboard-config");
@@ -89,7 +89,6 @@ function AdminDashboard({ config }: { config: AdminConfig }) {
       : config.flash.error ? { type: "error", message: config.flash.error } : null
   );
   const [staffSaving, setStaffSaving] = useState(false);
-  const [memberSaving, setMemberSaving] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
 
   useEffect(() => {
@@ -149,7 +148,6 @@ function AdminDashboard({ config }: { config: AdminConfig }) {
           <SidebarLink href="#overview" label="Dashboard" active={activeSection === "overview"} icon={<LayoutDashboard size={19} />} onNavigate={() => { closeMobileMenu(); setActiveSection("overview"); }} />
           <SidebarLink href="#member-audit" label="Members" active={activeSection === "member-audit"} icon={<Users size={19} />} onNavigate={() => { closeMobileMenu(); setActiveSection("member-audit"); }} />
           <SidebarLink href="#staff-directory" label="Staff management" active={activeSection === "staff-directory"} icon={<ShieldCheck size={19} />} onNavigate={() => { closeMobileMenu(); setActiveSection("staff-directory"); }} />
-          <SidebarLink href="#membership-plans" label="Membership plans" active={activeSection === "membership-plans"} icon={<Dumbbell size={19} />} onNavigate={() => { closeMobileMenu(); setActiveSection("membership-plans"); }} />
           <SidebarLink href="#payment-log" label="Payments" active={activeSection === "payment-log"} icon={<CreditCard size={19} />} onNavigate={() => { closeMobileMenu(); setActiveSection("payment-log"); }} />
           <SidebarLink href="#analytics" label="Reports & analytics" active={activeSection === "analytics"} icon={<BarChart3 size={19} />} onNavigate={() => { closeMobileMenu(); setActiveSection("analytics"); }} />
         </nav>
@@ -174,6 +172,7 @@ function AdminDashboard({ config }: { config: AdminConfig }) {
           </button>
           <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} /><strong>Dashboard</strong></div>
           <div className="topbar-actions">
+            <button type="button" className="theme-toggle" data-theme-toggle aria-label="Toggle light and dark mode" title="Toggle light and dark mode">Theme</button>
             <span className="topbar-date">{dateFormat.format(new Date())}</span>
             <div className="profile-menu-wrap">
               <button className="profile-menu-button" type="button" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)}>
@@ -273,9 +272,7 @@ function AdminDashboard({ config }: { config: AdminConfig }) {
           <section className="quick-actions-section" aria-label="Quick actions">
             <SectionHeading eyebrow="GET THINGS DONE" title="Quick actions" description="Common tasks, right where you need them." />
             <div className="quick-actions-grid">
-              <QuickAction href="#member-registration" icon={<UserPlus size={19} />} title="Register a member" description="Add a member and choose a plan" />
               <QuickAction href="#staff-create" icon={<ShieldCheck size={19} />} title="Create staff account" description="Provision an administrator or staff login" />
-              <QuickAction href="#membership-plans" icon={<Dumbbell size={19} />} title="Membership plans" description="Select a plan while registering a member" />
               <QuickAction href="#payment-log" icon={<CreditCard size={19} />} title="View payments" description="Review recent recorded payments" />
             </div>
           </section>
@@ -307,33 +304,6 @@ function AdminDashboard({ config }: { config: AdminConfig }) {
               </form>
             </article>
 
-            <article className="panel form-panel" id="member-registration">
-              <div className="panel-heading form-panel-heading">
-                <div><p className="content-eyebrow">MEMBER ACCESS</p><h2>Register a member</h2><p>Add a member and activate a membership plan.</p></div>
-                <span className="panel-icon"><Users size={19} /></span>
-              </div>
-              <form action={config.urls.addMember} method="post" className="admin-form" onSubmit={(event) => handleSubmit(event, setMemberSaving)}>
-                <input type="hidden" name="__RequestVerificationToken" value={getAntiForgeryToken()} />
-                <div className="form-grid">
-                  <FormInput id="member-name" name="fullName" label="Full name" placeholder="e.g. Thabo Mokoena" required maxLength={100} />
-                  <FormInput id="member-number" name="memberNumber" label="Member number" placeholder="e.g. M001" required maxLength={20} />
-                  <FormInput id="member-email" name="email" label="Email address" type="email" placeholder="name@example.com" required maxLength={254} autoComplete="email" />
-                  <FormInput id="member-phone" name="phone" label="Phone number" type="tel" placeholder="Optional" maxLength={30} autoComplete="tel" />
-                  <div className="field-group" id="membership-plans">
-                    <label htmlFor="member-plan">Membership plan <RequiredMark /></label>
-                    <select id="member-plan" name="planType" defaultValue="1 Month" required>
-                      <option value="1 Month">1 month</option><option value="3 Months">3 months</option>
-                      <option value="6 Months">6 months</option><option value="1 Year">1 year</option>
-                    </select>
-                  </div>
-                </div>
-                <p className="form-hint">Member numbers and email addresses must be unique.</p>
-                <button className="primary-button form-submit" type="submit" disabled={memberSaving}>
-                  {memberSaving ? <span className="button-spinner" /> : <Plus size={18} />}
-                  {memberSaving ? "Registering member…" : "Register member"}
-                </button>
-              </form>
-            </article>
           </section>
 
           <section className="panel table-panel" id="staff-directory">

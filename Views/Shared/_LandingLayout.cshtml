@@ -5,12 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Mawethu Gym Access</title>
     <link rel="stylesheet" href="~/app/landing.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/light-mode.css" asp-append-version="true" />
+    <script>
+        document.documentElement.dataset.theme = localStorage.getItem("mawethu-theme") === "light" ? "light" : "dark";
+    </script>
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
+<body class="landing-body">
     <div>
         @RenderBody()
     </div>
+    <script src="~/js/theme-toggle.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
