@@ -1,0 +1,50 @@
+@model MawethuGym.Web.ViewModels.AdminRecoveryViewModel
+@{
+    ViewData["Title"] = "Admin account recovery";
+    Layout = "_AuthLayout";
+}
+
+<main class="login-panel">
+    <div class="login-card">
+        <a class="login-logo" href="/">
+            <img src="~/images/logo.jpg" alt="" />
+            <span>MAWETHU <strong>GYM</strong></span>
+        </a>
+        <p class="login-eyebrow">SECURE ACCOUNT RECOVERY</p>
+        <h2>Restore admin access.</h2>
+        <p class="login-intro">This one-time recovery creates an administrator account. Use the recovery token supplied by the person managing the deployment.</p>
+
+        <form action="/recover-admin" method="post" class="login-form">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="login-errors" role="alert"></div>
+            <div class="login-field">
+                <label asp-for="FullName">Full name</label>
+                <input asp-for="FullName" autocomplete="name" required />
+                <span asp-validation-for="FullName" class="login-errors"></span>
+            </div>
+            <div class="login-field">
+                <label asp-for="Username">Email address (used as the sign-in username)</label>
+                <input asp-for="Username" type="email" autocomplete="username" required />
+                <span asp-validation-for="Username" class="login-errors"></span>
+            </div>
+            <div class="login-field">
+                <label asp-for="Token">One-time recovery token</label>
+                <input asp-for="Token" type="password" autocomplete="off" spellcheck="false" required />
+                <span asp-validation-for="Token" class="login-errors"></span>
+            </div>
+            <div class="login-field">
+                <label asp-for="Password">New password (at least 12 characters)</label>
+                <input asp-for="Password" type="password" autocomplete="new-password" required />
+                <span asp-validation-for="Password" class="login-errors"></span>
+            </div>
+            <div class="login-field">
+                <label asp-for="ConfirmPassword">Confirm new password</label>
+                <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" required />
+                <span asp-validation-for="ConfirmPassword" class="login-errors"></span>
+            </div>
+            <button type="submit" class="login-submit">Create admin account</button>
+        </form>
+
+        <a class="login-back-link" href="/login">Back to sign in</a>
+    </div>
+</main>

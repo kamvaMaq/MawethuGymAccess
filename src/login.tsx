@@ -8,6 +8,7 @@ interface LoginConfig {
   loginUrl: string;
   homeUrl: string;
   username: string;
+  success?: string;
   errors: string[];
 }
 
@@ -70,6 +71,7 @@ function LoginPage({ config }: { config: LoginConfig }) {
           <p className="login-eyebrow">YOUR GYM, ALL IN ONE PLACE</p>
           <h2>Welcome back.</h2>
           <p className="login-intro">Sign in with your staff username or member number to continue.</p>
+          {config.success && <div className="login-success" role="status">{config.success}</div>}
 
           <form action={config.loginUrl} method="post" className="login-form" onSubmit={handleSubmit}>
             <input type="hidden" name="__RequestVerificationToken" value={document.querySelector<HTMLInputElement>('input[name="__RequestVerificationToken"]')?.value ?? ""} />

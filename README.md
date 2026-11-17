@@ -31,3 +31,20 @@ Portal page URLs use neutral paths such as `/login`, `/dashboard`, `/overview`, 
 Deploy this repository as a Blueprint using `render.yaml`. The Docker build compiles the React/TypeScript UI and bundles the face-detection models before publishing the .NET 10 app. The Blueprint uses a persistent disk at `/var/data` for the SQLite database and Data Protection keys; keep both on persistent storage so saved face templates remain readable after restarts. The disk requires a paid Render web service plan.
 
 The app applies EF Core migrations at startup in every environment. Render's forwarded HTTPS protocol is enabled by the Blueprint so camera access continues to work behind Render's TLS-terminating proxy. For other hosting providers, set `TRUST_FORWARDED_HEADERS=true` only when the app is behind a trusted reverse proxy.
+
+## One-time admin recovery
+
+Use this only when no administrator can sign in. Generate a fresh 32-byte random hexadecimal token locally and add it to the Render service as the `ADMIN_RECOVERY_TOKEN` secret environment variable. Do not commit the token or send it in chat. After deployment, open `/recover-admin` over HTTPS, enter the token, the new administrator's name and email, and a password of at least 12 characters. The email becomes the login username.
+
+The endpoint is unavailable unless a valid 64-character hexadecimal token is configured, is limited to five requests per IP every 15 minutes, and consumes the token atomically on successful account creation. The database stores only its SHA-256 hash. Remove `ADMIN_RECOVERY_TOKEN` from Render after recovery; the token is also permanently marked as used. To perform a later recovery, generate a different token.
+
+In PowerShell, generate a token without saving it to the repository:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes)
+$token = [BitConverter]::ToString($bytes).Replace("-", "").ToLowerInvariant()
+$rng.Dispose()
+$token
+```

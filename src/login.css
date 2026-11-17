@@ -46,6 +46,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .login-errors { padding: 10px 12px; border: 1px solid #754943; border-radius: 8px; background: #30211E; color: #FFC1B7; font-size: 11px; }
 .login-errors p { margin: 0; }
 .login-errors p + p { margin-top: 4px; }
+.login-success { margin-bottom: 20px; padding: 10px 12px; border: 1px solid #536D44; border-radius: 8px; background: #1B281B; color: #D5EBC4; font-size: 12px; }
 .login-submit { min-height: 47px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 1px; padding: 0 15px; border: 0; border-radius: 8px; background: #D6F34A; color: #15190D; font-size: 12px; font-weight: 850; cursor: pointer; transition: background .16s ease, transform .16s ease; }
 .login-submit:hover:not(:disabled) { transform: translateY(-1px); background: #E6FA85; }
 .login-submit:disabled { cursor: wait; opacity: .7; }
