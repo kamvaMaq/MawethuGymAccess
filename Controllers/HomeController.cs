@@ -20,6 +20,7 @@ public class HomeController : Controller
         _configuration = configuration;
     }
 
+    [HttpGet("/", Name = "Home")]
     public IActionResult Index()
     {
         var model = new LandingPageViewModel
@@ -58,13 +59,13 @@ public class HomeController : Controller
         return View("~/Views/Home/Index.cshtml", model);
     }
 
-    // GET: /Home/Login
+    [HttpGet("/login", Name = "Login")]
     public IActionResult Login()
     {
         return View("~/Views/Home/Login.cshtml");
     }
 
-    [HttpPost]
+    [HttpPost("/login")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(string? username, string? password)
     {
@@ -108,8 +109,8 @@ public class HomeController : Controller
             HttpContext.Session.SetString("StaffRole", staffMember.Role);
 
             return staffMember.Role == "Admin"
-                ? RedirectToAction("Dashboard", "Admin")
-                : RedirectToAction("Dashboard", "Staff");
+                ? Redirect("/overview")
+                : Redirect("/dashboard");
         }
 
         var normalizedIdentifier = username.Trim();
@@ -122,7 +123,7 @@ public class HomeController : Controller
         {
             HttpContext.Session.Clear();
             HttpContext.Session.SetString("MemberNumber", member.MemberNumber);
-            return RedirectToAction("Portal", "Member");
+            return Redirect("/account");
         }
 
         ModelState.AddModelError(string.Empty, "Invalid username or password.");

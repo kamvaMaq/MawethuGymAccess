@@ -56,7 +56,7 @@ function LandingPage({ config }: { config: LandingConfig }) {
             <a href="#membership" onClick={closeMenu}>Membership</a>
             <a href="#location" onClick={closeMenu}>Location</a>
             <a className="button button-primary nav-login" href={config.loginUrl}>
-              Portal sign in
+              Log in
             </a>
           </div>
         </nav>

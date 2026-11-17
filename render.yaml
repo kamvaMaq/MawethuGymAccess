@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: mawethu-gym-access
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    disk:
+      name: mawethu-gym-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_URLS
+        value: http://0.0.0.0:10000
+      - key: ConnectionStrings__DefaultConnection
+        value: Data Source=/var/data/mawethugym.db
+      - key: DATA_PROTECTION_KEYS_PATH
+        value: /var/data/data-protection-keys
+      - key: TRUST_FORWARDED_HEADERS
+        value: "true"

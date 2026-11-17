@@ -20,6 +20,38 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
+        modelBuilder.Entity("MawethuGym.Web.Models.BiometricConsentRecord", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("ConsentGiven")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("MemberId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("NoticeVersion")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("RecordedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("RecordedByStaffId")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RecordedByStaffId");
+
+                b.HasIndex("MemberId", "Id");
+
+                b.ToTable("BiometricConsentRecords");
+            });
+
         modelBuilder.Entity("MawethuGym.Web.Models.CheckIn", b =>
             {
                 b.Property<int>("Id")
@@ -170,6 +202,24 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Staff");
+            });
+
+        modelBuilder.Entity("MawethuGym.Web.Models.BiometricConsentRecord", b =>
+            {
+                b.HasOne("MawethuGym.Web.Models.Member", "Member")
+                    .WithMany()
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("MawethuGym.Web.Models.Staff", "RecordedByStaff")
+                    .WithMany()
+                    .HasForeignKey("RecordedByStaffId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Member");
+
+                b.Navigation("RecordedByStaff");
             });
 
         modelBuilder.Entity("MawethuGym.Web.Models.CheckIn", b =>

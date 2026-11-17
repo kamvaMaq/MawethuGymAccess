@@ -7,10 +7,14 @@
         <div>
             <p class="face-scanner-eyebrow">STAFF CHECK-IN</p>
             <h1>Face check-in</h1>
-            <p>Optional camera check-in for members who have enrolled with consent.</p>
+            <p>Staff-controlled face enrollment and check-in. Members only stand in front of the staff workstation camera.</p>
         </div>
-        <a asp-controller="Staff" asp-action="Dashboard" class="btn btn-outline-light">Back to dashboard</a>
+        <a href="/dashboard" class="btn btn-outline-light">Back to dashboard</a>
     </div>
+    @if (TempData["Success"] is string success)
+    {
+        <div class="alert alert-success" role="status">@success</div>
+    }
     @Html.AntiForgeryToken()
     <div id="face-scanner-root"></div>
 </div>

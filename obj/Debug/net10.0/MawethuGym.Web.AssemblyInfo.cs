@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("MawethuGym.Web")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+96a7b7ba78cb9821cffe1d9cd3877c3ded42b500")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+644d981a6c0a771a458b39ea3400100129595987")]
 [assembly: System.Reflection.AssemblyProductAttribute("MawethuGym.Web")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MawethuGym.Web")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

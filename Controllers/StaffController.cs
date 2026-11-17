@@ -12,6 +12,7 @@ namespace MawethuGym.Web.Controllers;
 public class StaffController : Controller
 {
     private const double FaceMatchThreshold = 0.45;
+    private const string BiometricConsentNoticeVersion = "biometric-notice-v1";
     private readonly ApplicationDbContext _context;
     private readonly IDataProtector _faceTemplateProtector;
     private readonly ILogger<StaffController> _logger;
@@ -28,8 +29,9 @@ public class StaffController : Controller
 
     private bool IsStaffAuthenticated() =>
         HttpContext.Session.GetInt32("StaffId").HasValue &&
-        HttpContext.Session.GetString("StaffRole") is "FrontDesk" or "Staff";
+        HttpContext.Session.GetString("StaffRole") is "Admin" or "FrontDesk" or "Staff";
 
+    [HttpGet("/dashboard", Name = "StaffDashboard")]
     public async Task<IActionResult> Dashboard()
     {
         if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
@@ -51,6 +53,7 @@ public class StaffController : Controller
     }
 
     [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+    [HttpGet("/scan", Name = "FaceScanner")]
     public IActionResult FaceScanner()
     {
         if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
@@ -63,7 +66,9 @@ public class StaffController : Controller
     {
         if (!IsStaffAuthenticated()) return Unauthorized();
 
+        var today = DateTime.UtcNow.Date;
         var members = await _context.Members
+            .AsNoTracking()
             .OrderBy(member => member.FullName)
             .Select(member => new
             {
@@ -71,24 +76,75 @@ public class StaffController : Controller
                 member.MemberNumber,
                 member.FullName,
                 member.ExpiryDate,
+                IsActive = member.ExpiryDate.Date >= today,
                 member.BiometricConsentGiven,
-                HasFaceTemplate = member.FaceDescriptorJson != null
+                member.FaceDescriptorJson
             })
             .ToListAsync();
 
-        return Ok(members);
+        var latestConsentRecordIds = await _context.BiometricConsentRecords
+            .GroupBy(record => record.MemberId)
+            .Select(group => group.Max(record => record.Id))
+            .ToListAsync();
+        var latestConsents = await _context.BiometricConsentRecords
+            .Where(record => latestConsentRecordIds.Contains(record.Id))
+            .ToDictionaryAsync(record => record.MemberId, record => record.ConsentGiven);
+
+        return Ok(members.Select(member =>
+        {
+            var hasCurrentConsent = member.BiometricConsentGiven &&
+                latestConsents.TryGetValue(member.Id, out var latestConsent) &&
+                latestConsent;
+            return new
+            {
+                member.Id,
+                member.MemberNumber,
+                member.FullName,
+                member.ExpiryDate,
+                isActive = member.IsActive,
+                biometricConsentGiven = hasCurrentConsent,
+                hasFaceTemplate = member.FaceDescriptorJson != null
+            };
+        }));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RecordBiometricConsent(int memberId, bool consentGiven)
+    {
+        if (!IsStaffAuthenticated()) return Unauthorized();
+        if (!consentGiven)
+        {
+            return BadRequest(new { message = "Explicit member consent is required before starting face enrollment." });
+        }
+
+        var member = await _context.Members.FindAsync(memberId);
+        if (member == null) return NotFound(new { message = "Member was not found." });
+        if (member.ExpiryDate.Date < DateTime.UtcNow.Date)
+        {
+            return Conflict(new { message = "Renew the member's expired membership before enrolling face check-in." });
+        }
+
+        _context.BiometricConsentRecords.Add(new BiometricConsentRecord
+        {
+            MemberId = member.Id,
+            RecordedByStaffId = HttpContext.Session.GetInt32("StaffId"),
+            ConsentGiven = true,
+            RecordedAtUtc = DateTime.UtcNow,
+            NoticeVersion = BiometricConsentNoticeVersion
+        });
+        member.BiometricConsentGiven = true;
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Member consent was recorded. The camera can now be started." });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(8192)]
-    public async Task<IActionResult> EnrollBiometric(int memberId, bool consentGiven, string? descriptorJson)
+    public async Task<IActionResult> EnrollBiometric(int memberId, string? descriptorJson)
     {
         if (!IsStaffAuthenticated()) return Unauthorized();
-        if (!consentGiven)
-        {
-            return BadRequest(new { message = "Member consent is required before face check-in can be enabled." });
-        }
         if (!TryReadFaceDescriptor(descriptorJson, out _))
         {
             return BadRequest(new { message = "A valid face scan is required. Try capturing again in good lighting." });
@@ -100,9 +156,16 @@ public class StaffController : Controller
         {
             return Conflict(new { message = "Renew the member's expired membership before enrolling face check-in." });
         }
+        var latestConsent = await _context.BiometricConsentRecords
+            .Where(record => record.MemberId == member.Id)
+            .OrderByDescending(record => record.Id)
+            .FirstOrDefaultAsync();
+        if (!member.BiometricConsentGiven || latestConsent?.ConsentGiven != true)
+        {
+            return BadRequest(new { message = "Record the member's informed consent before enrolling a face template." });
+        }
 
         member.FaceDescriptorJson = _faceTemplateProtector.Protect(descriptorJson!);
-        member.BiometricConsentGiven = true;
         await _context.SaveChangesAsync();
 
         return Ok(new { message = $"Face check-in is enabled for {member.MemberNumber}." });
@@ -117,6 +180,14 @@ public class StaffController : Controller
         var member = await _context.Members.FindAsync(memberId);
         if (member == null) return NotFound(new { message = "Member was not found." });
 
+        _context.BiometricConsentRecords.Add(new BiometricConsentRecord
+        {
+            MemberId = member.Id,
+            RecordedByStaffId = HttpContext.Session.GetInt32("StaffId"),
+            ConsentGiven = false,
+            RecordedAtUtc = DateTime.UtcNow,
+            NoticeVersion = BiometricConsentNoticeVersion
+        });
         member.BiometricConsentGiven = false;
         member.FaceDescriptorJson = null;
         await _context.SaveChangesAsync();
@@ -135,8 +206,17 @@ public class StaffController : Controller
             return BadRequest(new { message = "No clear face scan was received. Try again or use manual check-in." });
         }
 
+        var latestConsentRecordIds = await _context.BiometricConsentRecords
+            .GroupBy(record => record.MemberId)
+            .Select(group => group.Max(record => record.Id))
+            .ToListAsync();
+        var currentConsentMemberIds = await _context.BiometricConsentRecords
+            .Where(record => latestConsentRecordIds.Contains(record.Id) && record.ConsentGiven)
+            .Select(record => record.MemberId)
+            .ToListAsync();
         var enrolledMembers = await _context.Members
             .Where(member => member.BiometricConsentGiven && member.FaceDescriptorJson != null)
+            .Where(member => currentConsentMemberIds.Contains(member.Id))
             .Select(member => new { Member = member, ProtectedDescriptor = member.FaceDescriptorJson })
             .ToListAsync();
 
@@ -169,14 +249,18 @@ public class StaffController : Controller
             return Conflict(new { message = $"{member.MemberNumber}'s membership has expired. Check-in was not recorded." });
         }
 
+        var today = now.Date;
         var recentCheckIn = await _context.CheckIns
-            .Where(checkIn => checkIn.MemberId == member.Id && checkIn.Timestamp >= now.AddMinutes(-2))
+            .Where(checkIn => checkIn.MemberId == member.Id &&
+                              checkIn.Timestamp >= today &&
+                              checkIn.Timestamp < today.AddDays(1))
             .OrderByDescending(checkIn => checkIn.Timestamp)
             .FirstOrDefaultAsync();
         if (recentCheckIn != null)
         {
             return Ok(new
             {
+                memberId = member.Id,
                 memberNumber = member.MemberNumber,
                 fullName = member.FullName,
                 timestamp = recentCheckIn.Timestamp,
@@ -195,6 +279,7 @@ public class StaffController : Controller
 
         return Ok(new
         {
+            memberId = member.Id,
             memberNumber = member.MemberNumber,
             fullName = member.FullName,
             timestamp = checkIn.Timestamp,
@@ -202,6 +287,7 @@ public class StaffController : Controller
         });
     }
 
+    [HttpGet("/roster", Name = "MemberRoster")]
     public async Task<IActionResult> Members(string? search)
     {
         if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
@@ -218,6 +304,7 @@ public class StaffController : Controller
         return View("~/Views/Member/Members.cshtml", await members.OrderBy(m => m.FullName).ToListAsync());
     }
 
+    [HttpGet("/check-ins", Name = "CheckInRegister")]
     public async Task<IActionResult> GymRegister()
     {
         if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
@@ -230,6 +317,7 @@ public class StaffController : Controller
         return View("~/Views/Member/GymRegister.cshtml", checkIns);
     }
 
+    [HttpGet("/settings", Name = "PortalSettings")]
     public IActionResult Settings()
     {
         if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
@@ -238,35 +326,15 @@ public class StaffController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequestSizeLimit(8192)]
     public async Task<IActionResult> RegisterClient(
         string fullName,
         string memberNumber,
         string email,
         string phone,
-        string planType,
-        bool consentGiven,
-        string? descriptorJson)
+        string planType)
     {
         if (!IsStaffAuthenticated()) return RedirectToAction("Login", "Home");
 
-        float[]? descriptor = null;
-        if (!consentGiven && !string.IsNullOrWhiteSpace(descriptorJson))
-        {
-            TempData["Error"] = "Face scan data cannot be submitted without the member's consent.";
-            return RedirectToAction(nameof(Dashboard));
-        }
-
-        if (consentGiven)
-        {
-            if (!TryReadFaceDescriptor(descriptorJson, out var validatedDescriptor))
-            {
-                TempData["Error"] = "A valid face scan is required when the member consents to face check-in.";
-                return RedirectToAction(nameof(Dashboard));
-            }
-
-            descriptor = validatedDescriptor;
-        }
         if (string.IsNullOrWhiteSpace(fullName) || fullName.Length > 100 ||
             string.IsNullOrWhiteSpace(memberNumber) || memberNumber.Length > 20 ||
             string.IsNullOrWhiteSpace(email) || email.Length > 254 || string.IsNullOrWhiteSpace(planType) ||
@@ -294,19 +362,13 @@ public class StaffController : Controller
             Phone = phone?.Trim() ?? string.Empty,
             PlanType = planType,
             ExpiryDate = ExpiryForPlan(now, planType),
-            RegisteredByStaffId = staffId,
-            BiometricConsentGiven = consentGiven,
-            FaceDescriptorJson = descriptor == null
-                ? null
-                : _faceTemplateProtector.Protect(JsonSerializer.Serialize(descriptor))
+            RegisteredByStaffId = staffId
         };
         _context.Members.Add(member);
 
         await _context.SaveChangesAsync();
-        TempData["Success"] = consentGiven
-            ? $"Member {member.MemberNumber} registered with face check-in enabled."
-            : $"Member {member.MemberNumber} registered without face check-in.";
-        return RedirectToAction(nameof(Dashboard));
+        TempData["Success"] = $"Member {member.MemberNumber} was registered. Face check-in is optional and requires the member's consent.";
+        return Redirect($"/scan?mode=enroll&memberId={member.Id}");
     }
 
     [HttpPost]

@@ -1,0 +1,11 @@
+.git
+.vs
+.vscode
+bin
+obj
+node_modules
+wwwroot/app
+wwwroot/models/face
+mawethugym.db
+mawethugym.db-shm
+mawethugym.db-wal

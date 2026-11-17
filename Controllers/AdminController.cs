@@ -21,7 +21,7 @@ namespace MawethuGym.Web.Controllers
             HttpContext.Session.GetString("StaffRole") == "Admin" &&
             HttpContext.Session.GetInt32("StaffId").HasValue;
 
-        // GET: /Admin/Dashboard
+        [HttpGet("/overview", Name = "AdminDashboard")]
         public async Task<IActionResult> Dashboard()
         {
             if (!IsAdminAuthenticated()) return RedirectToAction("Login", "Home");

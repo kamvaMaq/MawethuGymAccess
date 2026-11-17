@@ -15,6 +15,7 @@ public class MemberController : Controller
         _context = context;
     }
 
+    [HttpGet("/account", Name = "MemberAccount")]
     public async Task<IActionResult> Portal()
     {
         var memberNumber = HttpContext.Session.GetString("MemberNumber");

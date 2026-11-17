@@ -11,6 +11,7 @@ namespace MawethuGym.Web.Data
         public DbSet<Staff> Staff { get; set; }
         public DbSet<Payment> Payments { get; set; }
         public DbSet<CheckIn> CheckIns { get; set; }
+        public DbSet<BiometricConsentRecord> BiometricConsentRecords { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -23,6 +24,21 @@ namespace MawethuGym.Web.Data
                 .IsUnique();
             modelBuilder.Entity<Member>()
                 .HasIndex(member => member.Email);
+            modelBuilder.Entity<BiometricConsentRecord>()
+                .HasIndex(record => new { record.MemberId, record.Id });
+            modelBuilder.Entity<BiometricConsentRecord>()
+                .Property(record => record.NoticeVersion)
+                .HasMaxLength(40);
+            modelBuilder.Entity<BiometricConsentRecord>()
+                .HasOne(record => record.Member)
+                .WithMany()
+                .HasForeignKey(record => record.MemberId)
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<BiometricConsentRecord>()
+                .HasOne(record => record.RecordedByStaff)
+                .WithMany()
+                .HasForeignKey(record => record.RecordedByStaffId)
+                .OnDelete(DeleteBehavior.SetNull);
         }
     }
 }
