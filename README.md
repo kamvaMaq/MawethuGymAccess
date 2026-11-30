@@ -48,3 +48,24 @@ $token = [BitConverter]::ToString($bytes).Replace("-", "").ToLowerInvariant()
 $rng.Dispose()
 $token
 ```
+
+## Password recovery
+
+Members now sign in with their member number or email and a password. Existing members have no password until they use **Forgot password?** once to set one. Staff/admin accounts use their username and password; their recovery email is managed from the Admin dashboard. New staff accounts require a recovery email.
+
+Password reset links are sent by SMTP, expire after 30 minutes, can only be used once, and are stored in the database as token hashes. Forgot-password requests return the same message whether or not an account exists. Requests are rate-limited.
+
+Configure these environment variables on Render before enabling recovery emails:
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_PUBLIC_URL` | Public HTTPS origin used to construct reset links; set to `https://mawethugymaccess.onrender.com`. |
+| `EMAIL_SMTP_HOST` | SMTP server hostname from your email provider. |
+| `EMAIL_SMTP_PORT` | SMTP TLS port, usually `587` for STARTTLS or `465` for implicit TLS. |
+| `EMAIL_SMTP_SECURITY` | `StartTls` (default) or `SslOnConnect` for port 465. |
+| `EMAIL_SMTP_USERNAME` | SMTP username, if required by the provider. |
+| `EMAIL_SMTP_PASSWORD` | SMTP password or app password; configure as a Render secret. |
+| `EMAIL_FROM_ADDRESS` | Verified sender address from your provider. |
+| `EMAIL_FROM_NAME` | Optional sender display name; defaults to `Mawethu Gym`. |
+
+Use your email provider's SMTP host and credentials; do not commit credentials to the repository or send them in chat. Existing staff accounts without a recovery email can have one added by an administrator in the Staff management table. For local testing, set `APP_PUBLIC_URL` to your local HTTPS origin (or an HTTP localhost URL in Development). Configure SMTP before deployment so a user can receive a reset message. Delivery/configuration failures are logged in Render; the page keeps its generic response to avoid exposing whether an account exists.

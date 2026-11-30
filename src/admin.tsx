@@ -14,6 +14,7 @@ import "./admin.css";
 interface StaffRow {
   id: number;
   username: string;
+  email: string | null;
   fullName: string;
   role: string;
   createdAt: string | null;
@@ -60,7 +61,7 @@ interface AdminConfig {
   members: MemberRow[];
   payments: PaymentRow[];
   flash: { success?: string; error?: string };
-  urls: { addStaff: string; deleteStaff: string; staffDashboard: string; logout: string; login: string };
+  urls: { addStaff: string; updateStaffEmail: string; deleteStaff: string; staffDashboard: string; logout: string; login: string };
 }
 
 const configElement = document.getElementById("admin-dashboard-config");
@@ -287,14 +288,15 @@ function AdminDashboard({ config }: { config: AdminConfig }) {
                 <input type="hidden" name="__RequestVerificationToken" value={getAntiForgeryToken()} />
                 <div className="form-grid">
                   <FormInput id="staff-full-name" name="fullName" label="Full name" placeholder="e.g. Nomvula Mokoena" required maxLength={100} />
-                  <FormInput id="staff-username" name="username" label="Username" placeholder="e.g. nomvula.m" required maxLength={50} autoComplete="off" />
+                  <FormInput id="staff-username" name="username" label="Username" placeholder="e.g. nomvula.m" required maxLength={50} autoComplete="username" />
+                  <FormInput id="staff-email" name="email" label="Recovery email" type="email" placeholder="e.g. nomvula@example.com" required maxLength={254} autoComplete="email" />
                   <div className="field-group">
                     <label htmlFor="staff-role">Role <RequiredMark /></label>
                     <select id="staff-role" name="role" defaultValue="FrontDesk" required>
                       <option value="FrontDesk">Front desk</option><option value="Staff">Staff</option><option value="Admin">Administrator</option>
                     </select>
                   </div>
-                  <FormInput id="staff-password" name="password" label="Temporary password" type="password" placeholder="At least 8 characters" required minLength={8} autoComplete="new-password" />
+                  <FormInput id="staff-password" name="password" label="Initial password" type="password" placeholder="At least 12 characters" required minLength={12} autoComplete="new-password" />
                 </div>
                 <p className="form-hint">Passwords are securely hashed before they are stored.</p>
                 <button className="primary-button form-submit" type="submit" disabled={staffSaving}>
@@ -310,12 +312,20 @@ function AdminDashboard({ config }: { config: AdminConfig }) {
             <SectionHeading eyebrow="TEAM DIRECTORY" title="Staff management" description="Account access and registration audit status." />
             <div className="table-scroll">
               <table className="admin-table">
-                <thead><tr><th>Staff member</th><th>Username</th><th>Role</th><th>Account status</th><th>Created</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Staff member</th><th>Username</th><th>Recovery email</th><th>Role</th><th>Account status</th><th>Created</th><th>Actions</th></tr></thead>
                 <tbody>
                   {config.staff.map((staff) => (
                     <tr key={staff.id}>
                       <td><div className="table-person"><span className="table-avatar">{getInitials(staff.fullName)}</span><strong>{staff.fullName}</strong></div></td>
                       <td className="secondary-cell">@{staff.username}</td>
+                      <td>
+                        <form action={config.urls.updateStaffEmail} method="post" className="admin-form" onSubmit={(event) => handleSubmit(event, setStaffSaving)}>
+                          <input type="hidden" name="__RequestVerificationToken" value={getAntiForgeryToken()} />
+                          <input type="hidden" name="id" value={staff.id} />
+                          <FormInput id={`staff-email-${staff.id}`} name="email" label="Recovery email" type="email" placeholder="Add recovery email" required maxLength={254} defaultValue={staff.email ?? ""} autoComplete="email" />
+                          <button type="submit" className="text-button">Save</button>
+                        </form>
+                      </td>
                       <td><span className={`role-badge role-${staff.role.toLowerCase()}`}>{staff.role === "FrontDesk" ? "Front desk" : staff.role}</span></td>
                       <td><span className="account-status"><span />Ready to sign in</span></td>
                       <td className="secondary-cell">{staff.createdAt ? dateFormat.format(new Date(staff.createdAt)) : "Existing account"}</td>
@@ -336,7 +346,7 @@ function AdminDashboard({ config }: { config: AdminConfig }) {
                       </td>
                     </tr>
                   ))}
-                  {config.staff.length === 0 && <tr><td colSpan={6}><EmptyState text="No staff accounts have been created yet." /></td></tr>}
+                  {config.staff.length === 0 && <tr><td colSpan={7}><EmptyState text="No staff accounts have been created yet." /></td></tr>}
                 </tbody>
               </table>
             </div>
@@ -430,13 +440,13 @@ function QuickAction({ href, icon, title, description }: { href: string; icon: R
   );
 }
 
-function FormInput({ id, name, label, placeholder, type = "text", required = false, minLength, maxLength, autoComplete }: {
-  id: string; name: string; label: string; placeholder: string; type?: string; required?: boolean; minLength?: number; maxLength?: number; autoComplete?: string;
+function FormInput({ id, name, label, placeholder, type = "text", required = false, minLength, maxLength, autoComplete, defaultValue }: {
+  id: string; name: string; label: string; placeholder: string; type?: string; required?: boolean; minLength?: number; maxLength?: number; autoComplete?: string; defaultValue?: string;
 }) {
   return (
     <div className="field-group">
       <label htmlFor={id}>{label} {required && <RequiredMark />}</label>
-      <input id={id} name={name} type={type} placeholder={placeholder} required={required} minLength={minLength} maxLength={maxLength} autoComplete={autoComplete} />
+      <input id={id} name={name} type={type} placeholder={placeholder} required={required} minLength={minLength} maxLength={maxLength} autoComplete={autoComplete} defaultValue={defaultValue} />
     </div>
   );
 }

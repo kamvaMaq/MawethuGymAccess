@@ -14,6 +14,8 @@ public static class DemoDataSeeder
         var staffUsername = GetRequired(credentials, "StaffUsername");
         var staffPassword = GetRequired(credentials, "StaffPassword");
         var memberNumber = GetRequired(credentials, "MemberNumber");
+        var memberPassword = GetRequired(credentials, "MemberPassword");
+        var memberPasswordHasher = new PasswordHasher<Member>();
 
         var admin = await GetOrCreateStaffAsync(context, adminUsername, "Demo Administrator", "Admin", adminPassword);
         var staff = await GetOrCreateStaffAsync(context, staffUsername, "Demo Front Desk", "FrontDesk", staffPassword);
@@ -35,8 +37,13 @@ public static class DemoDataSeeder
                 ExpiryDate = DateTime.UtcNow.AddMonths(1),
                 RegisteredByStaffId = admin.Id
             };
+            member.PasswordHash = memberPasswordHasher.HashPassword(member, memberPassword);
             context.Members.Add(member);
             await context.SaveChangesAsync();
+        }
+        else if (string.IsNullOrEmpty(member.PasswordHash))
+        {
+            member.PasswordHash = memberPasswordHasher.HashPassword(member, memberPassword);
         }
 
         if (!await context.CheckIns.AnyAsync(checkIn => checkIn.MemberId == member.Id))

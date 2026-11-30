@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+using System.ComponentModel.DataAnnotations;
 using MawethuGym.Web.Data;
 using MawethuGym.Web.Models;
 using MawethuGym.Web.ViewModels;
@@ -80,30 +81,43 @@ namespace MawethuGym.Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddStaff(string username, string fullName, string role, string password)
+        public async Task<IActionResult> AddStaff(string username, string email, string fullName, string role, string password)
         {
             if (!IsAdminAuthenticated()) return RedirectToAction("Login", "Home");
 
             if (string.IsNullOrWhiteSpace(username) || username.Length > 50 ||
+                string.IsNullOrWhiteSpace(email) || email.Length > 254 ||
+                !new EmailAddressAttribute().IsValid(email) ||
                 string.IsNullOrWhiteSpace(fullName) || fullName.Length > 100 ||
-                string.IsNullOrEmpty(password) || password.Length < 8 ||
+                string.IsNullOrEmpty(password) || password.Length < 12 ||
                 role is not ("Admin" or "FrontDesk" or "Staff"))
             {
-                TempData["Error"] = "Provide a name, username, password, and valid role.";
+                TempData["Error"] = "Provide a name, username, recovery email, password of at least 12 characters, and valid role.";
                 return RedirectToAction(nameof(Dashboard));
             }
 
             username = username.Trim();
             username = username.ToLowerInvariant();
-            if (await _context.Staff.AnyAsync(s => s.Username.ToLower() == username))
+            email = email.Trim().ToLowerInvariant();
+            if (await _context.Staff.AnyAsync(s =>
+                    s.Username.ToLower() == username ||
+                    s.Email != null && s.Email.ToLower() == username))
             {
                 TempData["Error"] = "That username is already in use.";
+                return RedirectToAction(nameof(Dashboard));
+            }
+            if (await _context.Staff.AnyAsync(s =>
+                    s.Username.ToLower() == email ||
+                    s.Email != null && s.Email.ToLower() == email))
+            {
+                TempData["Error"] = "That email address is already assigned to a staff account.";
                 return RedirectToAction(nameof(Dashboard));
             }
 
             var staff = new Staff
             {
                 Username = username,
+                Email = email,
                 FullName = fullName.Trim(),
                 Role = role,
                 CreatedAt = DateTime.UtcNow,
@@ -114,6 +128,38 @@ namespace MawethuGym.Web.Controllers
             await _context.SaveChangesAsync();
             TempData["Success"] = "Staff account created.";
             return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateStaffEmail(int id, string email)
+        {
+            if (!IsAdminAuthenticated()) return RedirectToAction("Login", "Home");
+
+            email = email?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(email) || email.Length > 254 ||
+                !new EmailAddressAttribute().IsValid(email))
+            {
+                TempData["Error"] = "Enter a valid email address.";
+                return RedirectToAction(nameof(Dashboard));
+            }
+
+            var staff = await _context.Staff.FindAsync(id);
+            if (staff == null) return NotFound();
+            if (await _context.Staff.AnyAsync(account =>
+                    account.Id != id &&
+                    (account.Username.ToLower() == email ||
+                     account.Email != null && account.Email.ToLower() == email)))
+            {
+                TempData["Error"] = "That email address is already assigned to another staff account.";
+                return RedirectToAction(nameof(Dashboard));
+            }
+
+            staff.Email = email;
+            staff.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            TempData["Success"] = "Staff recovery email updated.";
+            return RedirectToAction(nameof(Dashboard));
         }
 
         [HttpPost]

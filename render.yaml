@@ -21,3 +21,5 @@ services:
         value: /var/data/data-protection-keys
       - key: TRUST_FORWARDED_HEADERS
         value: "true"
+      - key: APP_PUBLIC_URL
+        value: https://mawethugymaccess.onrender.com

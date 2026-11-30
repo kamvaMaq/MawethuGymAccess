@@ -9,6 +9,8 @@ public class Staff
         public string Username { get; set; } = string.Empty;
         [Required, StringLength(100)]
         public string FullName { get; set; } = string.Empty;
+        [EmailAddress, StringLength(254)]
+        public string? Email { get; set; }
         [Required, StringLength(20)]
         public string Role { get; set; } = "FrontDesk";
         [Required]

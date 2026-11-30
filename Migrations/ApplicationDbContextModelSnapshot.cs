@@ -132,6 +132,9 @@ namespace MawethuGym.Web.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -156,6 +159,44 @@ namespace MawethuGym.Web.Migrations
                     b.HasIndex("RegisteredByStaffId");
 
                     b.ToTable("Members");
+                });
+
+            modelBuilder.Entity("MawethuGym.Web.Models.PasswordResetRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("MemberId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("StaffId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UsedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberId");
+
+                    b.HasIndex("StaffId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("PasswordResetRecords");
                 });
 
             modelBuilder.Entity("MawethuGym.Web.Models.Payment", b =>
@@ -198,6 +239,10 @@ namespace MawethuGym.Web.Migrations
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -221,6 +266,9 @@ namespace MawethuGym.Web.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
 
                     b.HasIndex("Username")
                         .IsUnique();
@@ -274,6 +322,23 @@ namespace MawethuGym.Web.Migrations
                         .HasForeignKey("RegisteredByStaffId");
 
                     b.Navigation("RegisteredByStaff");
+                });
+
+            modelBuilder.Entity("MawethuGym.Web.Models.PasswordResetRecord", b =>
+                {
+                    b.HasOne("MawethuGym.Web.Models.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("MawethuGym.Web.Models.Staff", "Staff")
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Member");
+
+                    b.Navigation("Staff");
                 });
 
             modelBuilder.Entity("MawethuGym.Web.Models.Payment", b =>

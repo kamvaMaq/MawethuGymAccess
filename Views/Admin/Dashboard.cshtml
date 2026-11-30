@@ -24,6 +24,7 @@
         {
             staff.Id,
             staff.Username,
+            staff.Email,
             staff.FullName,
             staff.Role,
             staff.CreatedAt,
@@ -66,6 +67,7 @@
         urls = new
         {
             addStaff = Url.Action("AddStaff", "Admin"),
+            updateStaffEmail = Url.Action("UpdateStaffEmail", "Admin"),
             deleteStaff = Url.Action("DeleteStaff", "Admin"),
             staffDashboard = Url.Action("Dashboard", "Staff"),
             logout = Url.Action("Logout", "Home"),

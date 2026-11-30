@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.IO;
+using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
@@ -6,8 +9,10 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
+using MailKit.Net.Smtp;
 using MawethuGym.Web.Models;
 using MawethuGym.Web.Data;
+using MawethuGym.Web.Services;
 using MawethuGym.Web.ViewModels;
 
 namespace MawethuGym.Web.Controllers;
@@ -16,12 +21,24 @@ public class HomeController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly PasswordHasher<Staff> _passwordHasher = new();
+    private readonly PasswordHasher<Member> _memberPasswordHasher = new();
     private readonly IConfiguration _configuration;
+    private readonly IWebHostEnvironment _environment;
+    private readonly IPasswordResetEmailSender _passwordResetEmailSender;
+    private readonly ILogger<HomeController> _logger;
 
-    public HomeController(ApplicationDbContext context, IConfiguration configuration)
+    public HomeController(
+        ApplicationDbContext context,
+        IConfiguration configuration,
+        IWebHostEnvironment environment,
+        IPasswordResetEmailSender passwordResetEmailSender,
+        ILogger<HomeController> logger)
     {
         _context = context;
         _configuration = configuration;
+        _environment = environment;
+        _passwordResetEmailSender = passwordResetEmailSender;
+        _logger = logger;
     }
 
     [HttpGet("/", Name = "Home")]
@@ -67,6 +84,170 @@ public class HomeController : Controller
     public IActionResult Login()
     {
         return View("~/Views/Home/Login.cshtml");
+    }
+
+    [HttpGet("/forgot-password", Name = "ForgotPassword")]
+    [EnableRateLimiting("password-recovery")]
+    [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult ForgotPassword()
+    {
+        return View("~/Views/Home/ForgotPassword.cshtml", new ForgotPasswordViewModel());
+    }
+
+    [HttpPost("/forgot-password")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("password-recovery")]
+    [RequestSizeLimit(8192)]
+    [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View("~/Views/Home/ForgotPassword.cshtml", model);
+        }
+
+        Uri publicBaseUrl;
+        try
+        {
+            publicBaseUrl = GetPasswordRecoveryBaseUrl();
+        }
+        catch (InvalidOperationException exception)
+        {
+            _logger.LogError(exception, "Password recovery is unavailable because its public URL is not configured.");
+            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please contact gym staff.");
+            return View("~/Views/Home/ForgotPassword.cshtml", model);
+        }
+
+        var email = model.Email.Trim().ToLowerInvariant();
+        var staffAccounts = await _context.Staff
+            .Where(account => account.Username.ToLower() == email ||
+                              account.Email != null && account.Email.ToLower() == email)
+            .ToListAsync();
+        var members = await _context.Members
+            .Where(account => account.Email.ToLower() == email)
+            .ToListAsync();
+        var now = DateTime.UtcNow;
+        var pendingEmails = new List<(string Email, string Token)>();
+
+        await using (var transaction = await _context.Database.BeginTransactionAsync())
+        {
+            foreach (var staff in staffAccounts)
+            {
+                if (await HasRecentPasswordResetAsync(staff.Id, memberId: null, now.AddMinutes(-2)))
+                {
+                    continue;
+                }
+
+                await InvalidatePendingPasswordResetsAsync(staffId: staff.Id, memberId: null, now);
+                pendingEmails.Add(CreatePasswordReset(staffId: staff.Id, memberId: null, staff.Email ?? email, now));
+            }
+
+            foreach (var member in members)
+            {
+                if (await HasRecentPasswordResetAsync(staffId: null, member.Id, now.AddMinutes(-2)))
+                {
+                    continue;
+                }
+
+                await InvalidatePendingPasswordResetsAsync(staffId: null, memberId: member.Id, now);
+                pendingEmails.Add(CreatePasswordReset(staffId: null, memberId: member.Id, email, now));
+            }
+
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        foreach (var pendingEmail in pendingEmails)
+        {
+            var resetUrl = new Uri(publicBaseUrl, $"/reset-password?token={Uri.EscapeDataString(pendingEmail.Token)}");
+            try
+            {
+                await _passwordResetEmailSender.SendAsync(pendingEmail.Email, resetUrl.AbsoluteUri);
+            }
+            catch (Exception exception) when (IsEmailDeliveryException(exception))
+            {
+                _logger.LogError(exception, "Password recovery email could not be delivered.");
+            }
+        }
+
+        TempData["PasswordResetRequestMessage"] =
+            "If an account matches that email address, we’ll send a password reset link. Check your inbox and spam folder.";
+        return RedirectToAction(nameof(ForgotPassword));
+    }
+
+    [HttpGet("/reset-password", Name = "ResetPassword")]
+    [EnableRateLimiting("password-recovery")]
+    [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> ResetPassword(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 128 ||
+            await FindValidPasswordResetAsync(token) == null)
+        {
+            return NotFound();
+        }
+
+        return View("~/Views/Home/ResetPassword.cshtml", new ResetPasswordViewModel { Token = token });
+    }
+
+    [HttpPost("/reset-password")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("password-recovery")]
+    [RequestSizeLimit(8192)]
+    [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        if (string.IsNullOrWhiteSpace(model.Token) || model.Token.Length > 128)
+        {
+            return NotFound();
+        }
+
+        var resetRecord = await FindValidPasswordResetAsync(model.Token);
+        if (resetRecord == null)
+        {
+            return NotFound();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View("~/Views/Home/ResetPassword.cshtml", model);
+        }
+
+        var now = DateTime.UtcNow;
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var tokenHash = HashPasswordResetToken(model.Token);
+        var consumed = await _context.PasswordResetRecords
+            .Where(record => record.Id == resetRecord.Id &&
+                             record.TokenHash == tokenHash &&
+                             record.UsedAtUtc == null &&
+                             record.ExpiresAtUtc > now)
+            .ExecuteUpdateAsync(updates => updates.SetProperty(record => record.UsedAtUtc, now));
+        if (consumed != 1)
+        {
+            await transaction.RollbackAsync();
+            return NotFound();
+        }
+
+        if (resetRecord.Staff != null)
+        {
+            resetRecord.Staff.PasswordHash = _passwordHasher.HashPassword(resetRecord.Staff, model.Password);
+            resetRecord.Staff.UpdatedAt = now;
+            await InvalidatePendingPasswordResetsAsync(resetRecord.StaffId, memberId: null, now);
+        }
+        else if (resetRecord.Member != null)
+        {
+            resetRecord.Member.PasswordHash = _memberPasswordHasher.HashPassword(resetRecord.Member, model.Password);
+            await InvalidatePendingPasswordResetsAsync(staffId: null, resetRecord.MemberId, now);
+        }
+        else
+        {
+            await transaction.RollbackAsync();
+            return NotFound();
+        }
+
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        TempData["PasswordResetSuccess"] = "Your password was changed. Sign in with your new password.";
+        return RedirectToAction(nameof(Login));
     }
 
     [HttpGet("/recover-admin", Name = "AdminRecovery")]
@@ -127,6 +308,7 @@ public class HomeController : Controller
         var admin = new Staff
         {
             Username = username,
+            Email = username,
             FullName = model.FullName.Trim(),
             Role = "Admin",
             PasswordHash = _passwordHasher.HashPassword(new Staff(), model.Password),
@@ -211,7 +393,10 @@ public class HomeController : Controller
         var member = await _context.Members
             .FirstOrDefaultAsync(m => m.MemberNumber == normalizedMemberNumber || m.Email.ToLower() == normalizedEmail);
 
-        if (member != null)
+        if (member != null &&
+            !string.IsNullOrEmpty(password) &&
+            !string.IsNullOrEmpty(member.PasswordHash) &&
+            _memberPasswordHasher.VerifyHashedPassword(member, member.PasswordHash, password) != PasswordVerificationResult.Failed)
         {
             HttpContext.Session.Clear();
             HttpContext.Session.SetString("MemberNumber", member.MemberNumber);
@@ -255,4 +440,70 @@ public class HomeController : Controller
 
     private static string HashAdminRecoveryToken(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token.ToLowerInvariant())));
+
+    private (string Email, string Token) CreatePasswordReset(int? staffId, int? memberId, string email, DateTime now)
+    {
+        var token = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+        _context.PasswordResetRecords.Add(new PasswordResetRecord
+        {
+            TokenHash = HashPasswordResetToken(token),
+            CreatedAtUtc = now,
+            ExpiresAtUtc = now.AddMinutes(30),
+            StaffId = staffId,
+            MemberId = memberId
+        });
+        return (email, token);
+    }
+
+    private async Task InvalidatePendingPasswordResetsAsync(int? staffId, int? memberId, DateTime now)
+    {
+        var records = _context.PasswordResetRecords.Where(record => record.UsedAtUtc == null);
+        records = staffId.HasValue
+            ? records.Where(record => record.StaffId == staffId.Value)
+            : records.Where(record => record.MemberId == memberId);
+        await records.ExecuteUpdateAsync(updates => updates.SetProperty(record => record.UsedAtUtc, now));
+    }
+
+    private Task<bool> HasRecentPasswordResetAsync(int? staffId, int? memberId, DateTime cutoffUtc)
+    {
+        var records = _context.PasswordResetRecords.AsQueryable();
+        records = staffId.HasValue
+            ? records.Where(record => record.StaffId == staffId.Value)
+            : records.Where(record => record.MemberId == memberId);
+        return records.AnyAsync(record => record.CreatedAtUtc > cutoffUtc);
+    }
+
+    private Task<PasswordResetRecord?> FindValidPasswordResetAsync(string token)
+    {
+        var tokenHash = HashPasswordResetToken(token);
+        return _context.PasswordResetRecords
+            .Include(record => record.Staff)
+            .Include(record => record.Member)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(record =>
+                record.TokenHash == tokenHash &&
+                record.UsedAtUtc == null &&
+                record.ExpiresAtUtc > DateTime.UtcNow);
+    }
+
+    private Uri GetPasswordRecoveryBaseUrl()
+    {
+        var configuredUrl = _configuration["APP_PUBLIC_URL"];
+        if (!Uri.TryCreate(configuredUrl, UriKind.Absolute, out var publicUrl) ||
+            publicUrl.Scheme != Uri.UriSchemeHttps &&
+            !(_environment.IsDevelopment() && publicUrl.Scheme == Uri.UriSchemeHttp && publicUrl.IsLoopback))
+        {
+            throw new InvalidOperationException("APP_PUBLIC_URL must be an absolute HTTPS URL for password recovery.");
+        }
+
+        return new Uri(publicUrl.GetLeftPart(UriPartial.Authority));
+    }
+
+    private static string HashPasswordResetToken(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private static bool IsEmailDeliveryException(Exception exception) =>
+        exception is SmtpCommandException or SmtpProtocolException or
+            MailKit.ServiceNotConnectedException or MailKit.ServiceNotAuthenticatedException or
+            SocketException or AuthenticationException or IOException or InvalidOperationException;
 }

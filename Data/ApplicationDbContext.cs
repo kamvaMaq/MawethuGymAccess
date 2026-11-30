@@ -13,12 +13,16 @@ namespace MawethuGym.Web.Data
         public DbSet<CheckIn> CheckIns { get; set; }
         public DbSet<BiometricConsentRecord> BiometricConsentRecords { get; set; }
         public DbSet<AdminRecoveryRecord> AdminRecoveryRecords { get; set; }
+        public DbSet<PasswordResetRecord> PasswordResetRecords { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
             modelBuilder.Entity<Staff>()
                 .HasIndex(staff => staff.Username)
+                .IsUnique();
+            modelBuilder.Entity<Staff>()
+                .HasIndex(staff => staff.Email)
                 .IsUnique();
             modelBuilder.Entity<Member>()
                 .HasIndex(member => member.MemberNumber)
@@ -51,6 +55,22 @@ namespace MawethuGym.Web.Data
                 .WithMany()
                 .HasForeignKey(record => record.CreatedStaffId)
                 .OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<PasswordResetRecord>()
+                .HasIndex(record => record.TokenHash)
+                .IsUnique();
+            modelBuilder.Entity<PasswordResetRecord>()
+                .Property(record => record.TokenHash)
+                .HasMaxLength(64);
+            modelBuilder.Entity<PasswordResetRecord>()
+                .HasOne(record => record.Staff)
+                .WithMany()
+                .HasForeignKey(record => record.StaffId)
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<PasswordResetRecord>()
+                .HasOne(record => record.Member)
+                .WithMany()
+                .HasForeignKey(record => record.MemberId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -70,7 +70,7 @@ function LoginPage({ config }: { config: LoginConfig }) {
           </a>
           <p className="login-eyebrow">YOUR GYM, ALL IN ONE PLACE</p>
           <h2>Welcome back.</h2>
-          <p className="login-intro">Sign in with your staff username or member number to continue.</p>
+          <p className="login-intro">Sign in with your staff username or member number/email and password.</p>
           {config.success && <div className="login-success" role="status">{config.success}</div>}
 
           <form action={config.loginUrl} method="post" className="login-form" onSubmit={handleSubmit}>
@@ -89,13 +89,14 @@ function LoginPage({ config }: { config: LoginConfig }) {
               />
             </div>
             <div className="login-field">
-              <label htmlFor="login-password">Staff password <span>Members may leave this blank</span></label>
+              <label htmlFor="login-password">Password</label>
               <div className="password-field">
                 <input
                   autoComplete="current-password"
                   id="login-password"
                   name="password"
-                  placeholder="Enter your staff password"
+                  placeholder="Enter your password"
+                  required
                   type={passwordVisible ? "text" : "password"}
                 />
                 <button type="button" className="password-toggle" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(!passwordVisible)}>
@@ -103,6 +104,7 @@ function LoginPage({ config }: { config: LoginConfig }) {
                 </button>
               </div>
             </div>
+            <a className="forgot-password-link" href="/forgot-password">Forgot password?</a>
 
             {config.errors.length > 0 && (
               <div className="login-errors" role="alert" aria-live="assertive">

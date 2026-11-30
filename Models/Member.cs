@@ -6,6 +6,7 @@ public class Member
         public string FullName { get; set; } = string.Empty;
         public string MemberNumber { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public string? PasswordHash { get; set; }
         public string Phone { get; set; } = string.Empty;
         public string PlanType { get; set; } = "1 Month"; // 1 Month, 3 Months, 6 Months
         public DateTime ExpiryDate { get; set; }
